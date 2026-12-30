@@ -41,7 +41,7 @@
   --glass:rgba(22,22,23,.72); --glass-line:rgba(255,255,255,.1); --accent:#2997FF; --card:#161617;
   color-scheme:dark;
 }
-:root[data-view="studio"]{ --bg:#F5F5F7; --bg2:#FFFFFF; --card:#FFFFFF; }
+:root[data-view="studio"]{--bg:#FFFFFF;--bg2:#F5F5F7;--card:#F5F5F7}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{background:var(--bg);color:var(--fg);font-family:var(--f);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased;transition:background-color .5s,color .5s}
@@ -1026,7 +1026,7 @@ html{overflow-wrap:break-word}
 <script src="holograms.js?v=mass-2"></script>
 <script src="hologram-transition.js?v=scan-1"></script>
 <link rel="stylesheet" href="pace.css?v=20261102">
-<link rel="stylesheet" href="studio-particles.css?v=studio-2">
+<link rel="stylesheet" href="studio-particles.css?v=studio-3">
 <script src="pace-data.js?v=20261102"></script>
 <script src="urban-hub-data.js?v=20261105"></script>
 <script src="lab-rig-data.js?v=20261105"></script>
@@ -1035,6 +1035,7 @@ html{overflow-wrap:break-word}
 <script src="stc-motion-data.js?v=20261102-complete"></script>
 <script src="alpha-motion.js?v=20261102-embedded"></script>
 <script src="studio-forms.js?v=home-restore-1"></script>
+<script src="studio-particles.js?v=studio-3"></script>
 <script src="content.js?v=studio-2"></script>
 <script>/* editor preview: ?draft shows the unpublished draft from this browser only */
 window.BCA_PUBLISHED = window.BCA_CONTENT;
@@ -1993,7 +1994,7 @@ SITE.refresh = function(content){
 /* links between pages pass through a particle transition in the Studio language:
    points stream in from outside the screen as the destination colour floods in,
    gather into the page name with a loose cloud around it, then fly to the page's own heading and dissolve into it */
-const DEST = { architecture:['#000000','#F5F5F7','Mimarlık'], studio:['#F5F5F7','#1D1D1F','Stüdyo'], home:['#FFFFFF','#1D1D1F','Merhaba'], project:['#000000','#F5F5F7','Mimarlık'] };
+const DEST = { architecture:['#000000','#F5F5F7','Mimarlık'], studio:['#FFFFFF','#1D1D1F','Stüdyo'], home:['#FFFFFF','#1D1D1F','Merhaba'], project:['#000000','#F5F5F7','Mimarlık'] };
 const DEST_EL = { architecture:'#v-architecture .page-head h1', studio:'#v-studio .page-head h1', home:'#stage-logo', project:'#pd-title' };
 const fx = document.createElement('canvas');
 fx.setAttribute('aria-hidden','true');
@@ -2056,16 +2057,17 @@ function navigate(h, ox, oy){
   if(navBusy) return;
   if(reduce || touchDevice){ location.hash = h; return; }
   navBusy = true;
-  const view = viewOf(h), lightProj = view === 'project' && h[0] === 's', [bg, fg] = lightProj ? DEST.studio : DEST[view], darkDest = view === 'architecture' || (view === 'project' && !lightProj);
+  const view = viewOf(h), lightProj = view === 'project' && h[0] === 's';
+  const [bg, fg] = lightProj ? ['#F5F5F7','#1D1D1F'] : DEST[view], darkDest = bg === '#000000';
   const rawLabel = view === 'project' ? ((PROJECTS[P(h.slice(2))] || {}).name || 'Mimarlık') : DEST[view][2];
   const label = window.BCA_I18N ? BCA_I18N.t(rawLabel) : rawLabel;   /* the word drawn in points follows the page language */
   const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio||1, 2);
   fx.width = W*dpr; fx.height = H*dpr; fctx.setTransform(dpr,0,0,dpr,0,0); fx.style.display = 'block';
   if(ox == null){ ox = W/2; oy = H/2; }
 
-  /* colours come from the image on the home stage, like the Studio forms */
+  /* Studio uses graphite points. Other transitions draw from the home image. */
   const fgc = rgbOf(fg.replace('#','').match(/../g).map(x=>parseInt(x,16)).join(','));
-  let pal = imagePalette().map(rgbOf);
+  let pal = view === 'studio' ? [fgc] : imagePalette().map(rgbOf);
   if(!pal.length) pal = [fgc];
   pal = pal.map(c=>{
     const l = (0.299*c[0] + 0.587*c[1] + 0.114*c[2])/255;
@@ -2345,7 +2347,7 @@ const LAYOUT = [   /* all forms sit to the right and grow past the frame; the le
   {x: 3.5, y: 0.9,  s: 1.2},   /* jellyfish */
   {x: 3.5, y: 0.2,  s: 0.92}   /* bouquet */
 ];
-/* the same point anatomy as Studio (studio-forms.js); motion is computed per point on the GPU */
+/* Both views draw the same points, including the seeds used for drifting and dispersal. */
 const FORM_DATA = BCAStudioForms.names.map((_,i)=>BCAStudioForms.make(i, N, 'home'));
 const SHAPES = FORM_DATA.map(f=>f.positions);
 
@@ -2402,6 +2404,10 @@ const pMat = new THREE.ShaderMaterial({
       shape.xz = mat2(c,-s,s,c) * shape.xz;
       shape = shape*uScale + uPos;
 
+      #ifdef STUDIO_STAGE
+      float k = 1.0;
+      vec3 p = shape;
+      #else
       float ux = position.x/uHalfW*0.5 + 0.5;
       float delay = (1.0-ux)*0.4 + aSeed*0.15;
       float k = smoothstep(delay, delay+0.45, uProg);
@@ -2418,6 +2424,7 @@ const pMat = new THREE.ShaderMaterial({
       vec3 source=mix(position,origin,amb);
       vec3 p=mix(source,shape,k)+swirl*(1.0+amb*.7);
       p.xy+=amb*mid*vec2(sin(phase+gaussian.y)*.65,cos(phase*.71+gaussian.x)*.8);
+      #endif
 
       vec4 wp = modelMatrix * vec4(p,1.0);
       vec2 d = wp.xy - uMouse.xy; float dist = length(d);
@@ -2427,10 +2434,14 @@ const pMat = new THREE.ShaderMaterial({
       vec4 mv = viewMatrix * wp;
       gl_Position = projectionMatrix * mv;
       gl_PointSize = mix(2.6, (0.9 + aSeed*1.3) * mix(1.0, 0.7, amb), k) * uPix * (14.0 / -mv.z);
+      #ifdef STUDIO_STAGE
+      vCol = vec3(.062,.062,.066);
+      #else
       /* the form keeps the colours of the image it came from: a touch more saturated and deepened so it reads on the light ground */
       float lum = dot(aCol, vec3(0.299,0.587,0.114));
       vec3 rich = clamp(mix(vec3(lum), aCol, 1.45), 0.0, 1.0) * (lum > 0.7 ? 0.72 : 0.9);
       vCol = mix(aCol, rich, smoothstep(0.35, 0.95, k));
+      #endif
       vA = smoothstep(0.03, 0.3, uProg) * mix(0.95, (0.45 + 0.5*aSeed) * mix(1.0, 0.6, amb), k) + f*0.3;
       /* Wisps fade below the stage, keeping body copy clear. */
       float spill=smoothstep(-uHalfH-1.8,-uHalfH+.2,p.y);
@@ -2520,6 +2531,7 @@ loadImage(imgIdx).then(()=>{ showImage(imgIdx); IMAGES.forEach((_,i)=>{ if(i !==
 let W=1,H=1;
 function resize(){
   W = stage.clientWidth; H = stage.clientHeight;
+  if(!W || !H) return;
   renderer.setSize(W,H,false);
   camera.aspect = W/H; camera.updateProjectionMatrix();
   PW = PH*camera.aspect;
@@ -2546,7 +2558,19 @@ canvas.addEventListener('pointerdown', e=>{ if(e.pointerType==='touch') return; 
 const end = ()=>{ drag = null; canvas.classList.remove('drag'); };
 canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 
-/* timing: welcome images cycle continuously; forms change every 4.6 s */
+/* Both stages share the same shape buffers, clock and transition curve. */
+function updateForm(uniforms, state){
+  const {a,b,m,t} = state, blend = sm(0,1,m);
+  fillSlots(a,b);
+  uniforms.uMotion.value = t;
+  uniforms.uKa.value = a; uniforms.uKb.value = b;
+  uniforms.uWa.value = 1-blend; uniforms.uWb.value = blend;
+  uniforms.uMorph.value = Math.sin(blend*Math.PI);
+  return blend;
+}
+window.BCAStudioStage?.({geometry:pg, material:pMat, updateForm, height:PH, distance:DIST});
+
+/* timing: welcome images cycle continuously */
 const IMAGE_HOLD = 2.8, IMAGE_FADE = 1.0;
 const HOLD = BCAStudioForms.HOLD, MORPH = BCAStudioForms.MORPH, CYCLE = HOLD + MORPH;
 let imgTimer = 0, mixing = -1, morphClock = 0, rot = 0;
@@ -2572,12 +2596,7 @@ function frame(){
 
   /* form morph cycle */
   /* the shared clock (studio-forms.js) keeps this stage in step with Studio */
-  const FS = BCAStudioForms.state(), ci = FS.a, nx = FS.b, bl = sm(0, 1, FS.m);
-  pMat.uniforms.uMotion.value = FS.t;
-  fillSlots(ci, nx);
-  pMat.uniforms.uKa.value = ci; pMat.uniforms.uKb.value = nx;
-  pMat.uniforms.uWa.value = 1-bl; pMat.uniforms.uWb.value = bl;
-  pMat.uniforms.uMorph.value = Math.sin(bl*Math.PI);
+  const FS = BCAStudioForms.state(), ci = FS.a, nx = FS.b, bl = updateForm(pMat.uniforms, FS);
   /* placement: grow to one side, keep the other empty; text moves to the empty side */
   const La = LAYOUT[ci], Lb = LAYOUT[nx], narrow = W < 900, fit = Math.min(1, PW/12.5);
   const lxv = narrow ? 0 : (La.x + (Lb.x-La.x)*bl)*fit, lyv = (La.y + (Lb.y-La.y)*bl) + (narrow ? 0.8 : 0);
@@ -2676,7 +2695,6 @@ requestAnimationFrame(frame);
 })();
 </script>
 
-<script src="studio-particles.js?v=studio-2"></script>
 <script src="contact.js?v=20261111-1"></script>
 <script>window.BCA_I18N && BCA_I18N.start();</script>
 <script src="editor-assets.js?v=20261105-1"></script>

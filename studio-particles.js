@@ -1,129 +1,195 @@
-(function(){
-  'use strict';
-  const T=window.THREE,F=window.BCAStudioForms,view=document.getElementById('v-studio'),canvas=document.getElementById('s-form');
-  if(!T||!F||!view||!canvas)return;
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)'),mobile=matchMedia('(max-width:760px)').matches;
-  const count=mobile?52000:150000,ambientCount=mobile?16000:56000;
-  const forms=F.names.map((_,i)=>F.make(i,count));
-  let renderer;
-  try{renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:false,powerPreference:'low-power'});}catch(e){canvas.dataset.renderer='unavailable';return;}
-  renderer.setClearColor(0,0);renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.5:1.8));
-  const scene=new T.Scene(),camera=new T.OrthographicCamera(-5,5,4,-4,.1,100);camera.position.z=12;
-  const uniforms={uTime:{value:0},uMix:{value:0},uFrom:{value:0},uTo:{value:0},uSize:{value:renderer.getPixelRatio()},uPointer:{value:new T.Vector2()},uCenter:{value:new T.Vector2()},uHalf:{value:new T.Vector2(5,4)},uMobile:{value:mobile?1:0},uPresence:{value:1}};
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.BufferAttribute(forms[0].positions.slice(),3));
-  geometry.setAttribute('aNext',new T.BufferAttribute(forms[0].positions.slice(),3));
-  geometry.setAttribute('aDetail',new T.BufferAttribute(forms[0].details.slice(),4));
-  geometry.setAttribute('aNextDetail',new T.BufferAttribute(forms[0].details.slice(),4));
-  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms,
-    vertexShader:`
-      attribute vec3 aNext;attribute vec4 aDetail,aNextDetail;
-      uniform float uTime,uMix,uFrom,uTo,uSize,uMobile,uPresence;
-      uniform vec2 uPointer,uCenter,uHalf;
-      varying float vAlpha,vFeature,vDepth;
-      `+F.glsl+`
-      vec3 fitForm(vec3 p,float kind){
-        if(kind<.5)return p*.82;
-        if(kind<1.5)return p*1.03;
-        if(kind<2.5)return p*.69;
-        if(kind<3.5)return p*(uMobile>.5?.59:.82);
-        if(kind<4.5)return (p+vec3(-.56,.62,0.))*.64;
-        return (p+vec3(0.,1.68,0.))*.47;
-      }
-      void main(){
-        float slow=uTime;vec3 a=bcaLife(position,aDetail,uFrom,slow);float ga=bcaGlow;vec3 b=bcaLife(aNext,aNextDetail,uTo,slow);float glow=mix(ga,bcaGlow,smoothstep(0.,1.,uMix));
-        float k=smoothstep(0.,1.,uMix),burst=sin(k*3.14159265);
-        float fx=mix(aDetail.x<0.?.1:aDetail.x,aNextDetail.x<0.?.1:aNextDetail.x,k);vec3 p=mix(fitForm(a,uFrom),fitForm(b,uTo),k);
-        float seed=fract(sin(dot(position,vec3(12.9898,78.233,39.425)))*43758.54);
-        p+=vec3(sin(seed*47.+uTime*.35),cos(seed*61.),sin(seed*89.))*burst*.20;
-        p.xy+=uPointer*.08;p.xy+=uCenter;
-        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
-        vFeature=fx;vDepth=clamp((p.z+3.)/6.,0.,1.);
-        float quiet=1.-smoothstep(-2.9,-1.6,p.z);
-        vAlpha=clamp(mix(.23,.88,fx)*(.53+.47*glow),0.,1.)*mix(.62,1.,vDepth)*(1.-quiet*.35)*uPresence*mix(1.,.64,uMobile);
-        gl_PointSize=uSize*mix(.88,1.6,fx)*(.86+.14*glow)*mix(.85,1.17,vDepth);
-      }`,
-    fragmentShader:`varying float vAlpha,vFeature,vDepth;
-      void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float soft=1.-smoothstep(.16,.5,d);
-      vec3 ink=mix(vec3(.27,.58,1.),vec3(.07,.125,.53),.22*vDepth+.78*vFeature);
-      gl_FragColor=vec4(ink,vAlpha*soft);
-      }`
-  });
-  const points=new T.Points(geometry,material);points.frustumCulled=false;scene.add(points);
+/* Studio draws the Welcome stage's actual point cloud on its own canvas.
+   The two views are mutually exclusive, so both can use the same pair of morph buffers. */
+'use strict';
+window.BCAStudioStage = function ({geometry, material, updateForm, height, distance}) {
+  const view = document.getElementById('v-studio');
+  const canvas = document.getElementById('s-form');
+  canvas.dataset.renderer = 'pending';
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const forms = window.BCAStudioForms;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, .1, 100);
+  camera.position.z = distance;
+  const ink = material.clone();
+  ink.defines = {STUDIO_STAGE: 1};
+  const u = ink.uniforms;
+  u.uProg.value = 1;
+  const points = new THREE.Points(geometry, ink);
+  points.frustumCulled = false;
+  scene.add(points);
 
-  // Uneven, overlapping eddies: larger densities around plumes, generous quiet gaps.
-  const ag=new T.BufferGeometry(),ap=new Float32Array(ambientCount*3),as=new Float32Array(ambientCount*3);
-  let seed=83249;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  for(let i=0;i<ambientCount;i++){ap.set([rand(),rand(),rand()],i*3);as.set([rand(),rand(),rand()],i*3);}
-  ag.setAttribute('position',new T.BufferAttribute(ap,3));ag.setAttribute('aSeed',new T.BufferAttribute(as,3));
-  const am=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms,
-    vertexShader:`attribute vec3 aSeed;uniform float uTime,uSize,uMobile;uniform vec2 uHalf,uCenter;varying float vOpacity;
-      void main(){
-        float t=uTime*.025;float cluster=floor(position.z*7.);float a=position.x*6.283185+cluster*.9;
-        float rr=pow(position.y,1.7),width=.13+.08*sin(cluster*2.7);
-        vec2 anchor=vec2(.5+.36*sin(cluster*2.4+t*.8),.5+.38*cos(cluster*1.7+t*.6));
-        vec2 uv=anchor+vec2(cos(a+t*(.4+position.z)),sin(a-t*.6))*rr*vec2(.38,.31);
-        uv+=vec2(sin(uv.y*9.+t*1.4+aSeed.x*2.),cos(uv.x*7.-t+aSeed.x*2.))*.055;
-        if(aSeed.z>.80)uv=fract(position.xy+vec2(sin(t+position.y*5.)*.06,-t*.035));
-        uv=fract(uv);vec2 p=(uv*2.-1.)*uHalf;
-        vec2 fade=smoothstep(vec2(0.),vec2(.13,.17),min(uv,1.-uv));
-        float ink=uMobile>.5?.28:smoothstep(.33,.68,uv.x);
-        vOpacity=(.12+.24*aSeed.y)*ink*fade.x*fade.y;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,-2.,1.);
-        gl_PointSize=uSize*(.65+.75*pow(aSeed.y,4.));
-      }`,fragmentShader:`varying float vOpacity;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(.137,.251,.902,vOpacity*(1.-smoothstep(.15,.5,d)));}`
+  // Use the cloud's existing random seeds for a shallow, folded veil of fine
+  // grains at either side. Let the paper show through under the moving figure.
+  const veil = new THREE.Points(geometry, new THREE.ShaderMaterial({
+    transparent:true, depthTest:false, depthWrite:false,
+    uniforms:{time:u.uTime, pixel:u.uPix, halfWidth:u.uHalfW},
+    vertexShader:`
+      attribute float aSeed;
+      attribute vec3 aRand;
+      uniform float time, pixel, halfWidth;
+      varying float opacity;
+      void main() {
+        float t = time*.13;
+        float x = aSeed*2.-1.;
+        float v = atan(aRand.z,aRand.y);
+        float depth = clamp(length(aRand)-.4,0.,1.);
+        float air = aRand.x*(.009 + .52*pow(depth,5.));
+        float phase = 4.3*x + .45*sin(t) + .38*v;
+        float y = -.14 - .31*cos(phase) + .17*sin(6.*x+v+t*.4)
+                + .125*sin(v*1.5-t*.5+x*3.1) + .12*x + air;
+        float wing = smoothstep(.075,.74,abs(x));
+        float space = smoothstep(4.,9.,halfWidth);
+        opacity = (.52 - .22*depth) * wing * mix(.08,1.,space);
+        gl_Position = vec4(x,y,0.,1.);
+        gl_PointSize = max(1.,pixel*(1.02+depth*.5));
+      }`,
+    fragmentShader:`
+      varying float opacity;
+      void main() {
+        float r = length(gl_PointCoord - .5);
+        gl_FragColor = vec4(.08,.08,.09,opacity*(1.-smoothstep(.2,.5,r)));
+      }`
+  }));
+  veil.frustumCulled = false;
+  veil.renderOrder = -1;
+  scene.add(veil);
+
+  // Frame each form around its visual centre. The dimensions are in the same
+  // world units as the home camera, with room for the wingtips and stems.
+  const frames = [
+    {scale:1.04, width:8.6, x:0, y:-.04},    // butterfly
+    {scale:1.35, width:6.6, x:0, y:-.1},     // peony
+    {scale:.96, width:8.6, x:0, y:.02},      // cosmos
+    {scale:1.18, width:10.5, x:0, y:-.3},    // black hole
+    {scale:.84, width:6.7, x:-.43, y:.62},   // jellyfish
+    {scale:.57, width:5.6, x:0, y:.99}       // bouquet
+  ];
+  let renderer, raf = 0, visible = false, lost = false;
+  let paused = forms.isPaused(), still, width;
+  let drag = null, turn = 0, velocity = 0, pointerX = 0;
+  const controls = document.createElement('div');
+  controls.className = 'studio-form-controls';
+  controls.dataset.veUi = '';
+  controls.setAttribute('role', 'group');
+  controls.setAttribute('aria-label', 'Stüdyo nokta animasyonu');
+  controls.innerHTML = '<button type="button" class="form-pause"></button>';
+  const button = controls.firstElementChild;
+  function syncPause() {
+    canvas.dataset.paused = String(paused);
+    button.textContent = paused ? 'Devam et' : 'Duraklat';
+    button.setAttribute('aria-label', paused ? 'Animasyonu sürdür' : 'Animasyonu duraklat');
+  }
+  syncPause();
+  button.addEventListener('click', () => {
+    paused = !paused;
+    forms.setPaused(paused);
+    syncPause();
+    if (paused) cancel(); else start();
   });
-  const ambient=new T.Points(ag,am);ambient.frustumCulled=false;ambient.renderOrder=-1;scene.add(ambient);
-  const controls=document.createElement('div');controls.className='studio-form-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','Stüdyo nokta animasyonu');
-  controls.innerHTML='<button type="button" class="form-pause" aria-label="Animasyonu duraklat">Duraklat</button>';
-  view.querySelector('.s-hero').append(controls);
-  let slotA=-1,slotB=-1,last=0,paused=F.isPaused(),raf=0,dirty=true;
-  const pause=controls.querySelector('.form-pause');
-  // The form and its motion phase come from the shared clock, so Studio and Welcome stay in step.
-  function load(a,b){
-    if(a!==slotA){geometry.attributes.position.array.set(forms[a].positions);geometry.attributes.aDetail.array.set(forms[a].details);geometry.attributes.position.needsUpdate=geometry.attributes.aDetail.needsUpdate=true;slotA=a;}
-    if(b!==slotB){geometry.attributes.aNext.array.set(forms[b].positions);geometry.attributes.aNextDetail.array.set(forms[b].details);geometry.attributes.aNext.needsUpdate=geometry.attributes.aNextDetail.needsUpdate=true;slotB=b;}
-    uniforms.uFrom.value=a;uniforms.uTo.value=b;
+
+  function move(e) {
+    if (paused || motion.matches) return;
+    const rect = canvas.getBoundingClientRect();
+    pointerX = (e.clientX - rect.left) / rect.width * 2 - 1;
+    u.uMouse.value.set(pointerX * width / 2, (.5 - (e.clientY - rect.top) / rect.height) * height, 0);
+    if (drag !== null) {
+      velocity = (e.clientX - drag) * .006;
+      drag = e.clientX;
+      turn += velocity;
+    }
   }
-  controls.addEventListener('click',e=>{const button=e.target.closest('button');if(!button)return;{
-    paused=!paused;F.setPaused(paused);pause.textContent=paused?'Devam et':'Duraklat';pause.setAttribute('aria-label',paused?'Animasyonu sürdür':'Animasyonu duraklat');canvas.dataset.paused=String(paused);dirty=true;start();
-  }});
-  view.addEventListener('pointermove',e=>{uniforms.uPointer.value.set((e.clientX/innerWidth-.5)*2,(.5-e.clientY/innerHeight)*2);},{passive:true});
-  view.addEventListener('pointerleave',()=>uniforms.uPointer.value.set(0,0));
-  function presence(){
-    const bounds=canvas.getBoundingClientRect();
-    points.visible=bounds.bottom>0 && bounds.top<innerHeight;
-    if(!points.visible){cancelAnimationFrame(raf);raf=0;return;}
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerdown', e => {
+    if (paused || motion.matches || !e.isPrimary) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = e.clientX;
+    velocity = 0;
+  });
+  canvas.addEventListener('lostpointercapture', () => { drag = null; });
+  canvas.addEventListener('pointerleave', () => {
+    pointerX = 0;
+    u.uMouse.value.set(99, 99, 0);
+  });
+
+  function draw() {
+    raf = 0;
+    if (!visible || view.hidden || document.hidden || lost) return;
+    const state = still || forms.state();
+    const blend = updateForm(u, state);
+    const a = frames[state.a], b = frames[state.b];
+    const mix = (x,y) => x + (y-x)*blend;
+    const fit = Math.min(1, width / mix(a.width, b.width));
+    u.uScale.value = fit * mix(a.scale, b.scale);
+    u.uPos.value.set(fit * mix(a.x, b.x), fit * mix(a.y, b.y), 0);
+    if (!still && !paused) {
+      if (drag === null) { turn += velocity; velocity *= .94; }
+      u.uRot.value += (turn + pointerX * .25 - u.uRot.value) * .05;
+      u.uTime.value = forms.clock();
+    }
+    canvas.dataset.form = forms.names[blend < .5 ? state.a : state.b];
+    canvas.dataset.transition = blend > 0 && blend < 1 ? 'morphing' : 'settled';
+    renderer.render(scene, camera);
+    if (!paused && !still) start();
+  }
+  function cancel() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+  }
+  function start() {
+    if (!raf && renderer && visible && !view.hidden && !document.hidden && !lost) raf = requestAnimationFrame(draw);
+  }
+  function size() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h || view.hidden || lost || canvas.dataset.renderer === 'unavailable') return;
+    if (!renderer) {
+      try {
+        renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:false, powerPreference:'low-power'});
+      } catch {
+        canvas.dataset.renderer = 'unavailable';
+        return;
+      }
+      renderer.setClearColor(0, 0);
+      canvas.dataset.renderer = 'webgl';
+      canvas.dataset.pointCount = String(geometry.attributes.position.count);
+      canvas.after(controls);
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, w <= 760 ? 1.6 : 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    width = height * camera.aspect;
+    u.uHalfW.value = width / 2;
+    const sparse = geometry.attributes.position.count < 20000;
+    u.uPix.value = renderer.getPixelRatio() * (sparse ? 1.25 : Math.min(1.3, Math.max(.87, h / 545)));
     start();
-    if(paused||reduced.matches){dirty=true;start();}
   }
-  addEventListener('scroll',presence,{passive:true});
-  function size(){
-    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-    renderer.setSize(w,h,false);const halfH=4.4,halfW=halfH*w/h;
-    camera.left=-halfW;camera.right=halfW;camera.top=halfH;camera.bottom=-halfH;camera.updateProjectionMatrix();
-    const small=innerWidth<=760;uniforms.uHalf.value.set(halfW,halfH);uniforms.uMobile.value=small?1:0;
-    const scale=small?Math.min(1.42,halfW*.405):Math.min(1.54,halfW*.205);
-    points.scale.setScalar(scale);
-    // Offset is expressed in object units because the point group scales as a whole.
-    const centerX=small?0:halfW*.51,centerY=0;
-    uniforms.uCenter.value.set(centerX/scale,centerY/scale);
-    canvas.dataset.pointCount=String(count);canvas.dataset.ambientCount=String(ambientCount);presence();dirty=true;start();
+  function preference() {
+    still = motion.matches ? forms.state() : null;
+    if (still) {
+      u.uTime.value = u.uRot.value = pointerX = turn = velocity = 0;
+      u.uMouse.value.set(99, 99, 0);
+    }
+    start();
   }
-  function tick(now){
-    raf=0;if(view.hidden||document.hidden){last=0;return;}
-    const S=F.state();load(S.a,S.b);
-    uniforms.uMix.value=S.m;uniforms.uTime.value=S.t;
-    canvas.dataset.form=F.names[S.m<.5?S.a:S.b];canvas.dataset.transition=S.m>0&&S.m<1?'morphing':'settled';
-    renderer.render(scene,camera);dirty=false;
-    if(!paused&&!reduced.matches&&!raf)raf=requestAnimationFrame(tick);
-  }
-  function start(){if(!raf&&points.visible&&!view.hidden&&!document.hidden){last=0;raf=requestAnimationFrame(tick);}}
+  preference();
+  motion.addEventListener('change', preference);
   new ResizeObserver(size).observe(canvas);
-  new MutationObserver(()=>{if(!view.hidden){size();start();}else if(raf){cancelAnimationFrame(raf);raf=0;last=0;}}).observe(view,{attributes:true,attributeFilter:['hidden']});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)start();else if(raf){cancelAnimationFrame(raf);raf=0;last=0;}});
-  reduced.addEventListener('change',()=>{dirty=true;start();});
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();cancelAnimationFrame(raf);raf=0;canvas.dataset.renderer='context-lost';});
-  canvas.addEventListener('webglcontextrestored',()=>{canvas.dataset.renderer='webgl';size();start();});
-  canvas.dataset.renderer='webgl';canvas.dataset.form=F.names[0];canvas.dataset.paused='false';size();start();
-})();
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) size(); else cancel();
+  }).observe(canvas);
+  document.addEventListener('visibilitychange', () => document.hidden ? cancel() : start());
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    lost = true;
+    cancel();
+    controls.hidden = true;
+    canvas.dataset.renderer = 'context-lost';
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false;
+    controls.hidden = false;
+    canvas.dataset.renderer = 'webgl';
+    size();
+  });
+};
