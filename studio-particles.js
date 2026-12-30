@@ -57,7 +57,7 @@ window.BCAStudioStage = function ({geometry, material, updateForm, height, dista
   // Frame each form around its visual centre. The dimensions are in the same
   // world units as the home camera, with room for the wingtips and stems.
   const frames = [
-    {scale:1.04, width:8.6, x:0, y:-.04},    // butterfly
+    {scale:.92, width:8.2, x:0, y:-.49},     // butterfly
     {scale:1.35, width:6.6, x:0, y:-.1},     // peony
     {scale:.96, width:8.6, x:0, y:.02},      // cosmos
     {scale:1.18, width:10.5, x:0, y:-.3},    // black hole
