@@ -34,8 +34,6 @@ window.BCAStudioStage = (() => {
   for (const el of [hero, head, bar, canvas]) layout.observe(el);
   window.addEventListener('scroll', fade, {passive:true});
 
-  // Reuse the home buffers, animation and shader. Only Studio samples extra
-  // points on the same surfaces for the larger close-up.
   return function ({geometry, material, updateForm, height, distance}) {
     canvas.dataset.renderer = 'pending';
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -48,94 +46,21 @@ window.BCAStudioStage = (() => {
     const u = ink.uniforms;
     u.uProg.value = 1;
     const points = new THREE.Points(geometry, ink);
+    // Enlarge the projection only, keeping depth and individual dot sizes independent.
+    points.scale.set(4, 4, 1);
     points.frustumCulled = false;
     scene.add(points);
 
     const baseCount = geometry.attributes.position.count;
-    const extraCount = baseCount < 20000 ? 36000 : 136000;
-    let detail;
-    function createDetail() {
-      const g = new THREE.BufferGeometry();
-      const seed = new Float32Array(extraCount), spread = new Float32Array(extraCount*3);
-      for (let i=0; i<extraCount; i++) {
-        seed[i] = Math.random();
-        for (let j=0; j<3; j++) spread[i*3+j] = Math.random()*1.8-.9;
-      }
-      g.setAttribute('aSeed', new THREE.BufferAttribute(seed,1));
-      g.setAttribute('aRand', new THREE.BufferAttribute(spread,3));
-      const layer = new THREE.Points(g,ink);
-      layer.frustumCulled = false;
-      scene.add(layer);
-      const samples = [];
-      function sample(index) {
-        if (!samples[index]) {
-          const data = forms.make(index, extraCount, 'home', 59173);
-          samples[index] = {
-            position:new THREE.BufferAttribute(data.positions,3),
-            detail:new THREE.BufferAttribute(data.details,4)
-          };
-        }
-        return samples[index];
-      }
-      let from, to;
-      return (a,b) => {
-        if (a === from && b === to) return;
-        const first = sample(a), second = sample(b);
-        g.setAttribute('position', first.position);
-        g.setAttribute('aSA', first.position);
-        g.setAttribute('aDA', first.detail);
-        g.setAttribute('aSB', second.position);
-        g.setAttribute('aDB', second.detail);
-        from = a;
-        to = b;
-      };
-    }
 
-    // Use the cloud's existing random seeds for a shallow, folded veil of fine
-    // grains at either side. Let the paper show through under the moving figure.
-    const veil = new THREE.Points(geometry, new THREE.ShaderMaterial({
-      transparent:true, depthTest:false, depthWrite:false,
-      uniforms:{time:u.uTime, pixel:u.uPix, halfWidth:u.uHalfW},
-      vertexShader:`
-        attribute float aSeed;
-        attribute vec3 aRand;
-        uniform float time, pixel, halfWidth;
-        varying float opacity;
-        void main() {
-          float t = time*.13;
-          float x = aSeed*2.-1.;
-          float v = atan(aRand.z,aRand.y);
-          float depth = clamp(length(aRand)-.4,0.,1.);
-          float air = aRand.x*(.009 + .52*pow(depth,5.));
-          float phase = 4.3*x + .45*sin(t) + .38*v;
-          float y = -.14 - .31*cos(phase) + .17*sin(6.*x+v+t*.4)
-                  + .125*sin(v*1.5-t*.5+x*3.1) + .12*x + air;
-          float wing = smoothstep(-.42,.16,x) * (.55-.45*smoothstep(.04,.52,abs(x-.38)));
-          float space = smoothstep(4.,9.,halfWidth);
-          opacity = (.52 - .22*depth) * wing * mix(.08,1.,space);
-          gl_Position = vec4(x,y,0.,1.);
-          gl_PointSize = max(1.,pixel*(1.02+depth*.5));
-        }`,
-      fragmentShader:`
-        varying float opacity;
-        void main() {
-          float r = length(gl_PointCoord - .5);
-          gl_FragColor = vec4(.08,.08,.09,opacity*(1.-smoothstep(.2,.5,r)));
-        }`
-    }));
-    veil.frustumCulled = false;
-    veil.renderOrder = -1;
-    scene.add(veil);
-
-    // Frame each form around its visual centre. The dimensions are in the same
-    // world units as the home camera, with room for the wingtips and stems.
+    // Choose the focal point of each crop in the original home coordinates.
     const frames = [
-      {scale:.92, width:7.1, x:0, y:-.49},     // butterfly
-      {scale:1.35, width:6.6, x:0, y:-.1},     // peony
-      {scale:.96, width:8.6, x:0, y:.02},      // cosmos
-      {scale:1.18, width:10.5, x:0, y:-.3},    // black hole
-      {scale:.84, width:6.7, x:-.43, y:.62},   // jellyfish
-      {scale:.57, width:5.6, x:0, y:.99}       // bouquet
+      {scale:.92, width:7.1, x:-.12, y:-.28},     // butterfly
+      {scale:1.35, width:6.6, x:.75, y:-.56},     // peony
+      {scale:.96, width:8.6, x:0, y:.02},         // cosmos
+      {scale:1.18, width:10.5, x:.38, y:-.06},    // black hole
+      {scale:.84, width:6.7, x:.70, y:-1.18},     // jellyfish
+      {scale:.57, width:5.6, x:0, y:1.24}         // bouquet
     ];
     let renderer, raf = 0, lost = false, still, width, available;
     let drag = null, turn = 0, velocity = 0, pointerX = 0;
@@ -169,7 +94,6 @@ window.BCAStudioStage = (() => {
       if (view.hidden || document.hidden || lost) return;
       const state = still || forms.state();
       const blend = updateForm(u, state);
-      detail(state.a, state.b);
       const a = frames[state.a], b = frames[state.b];
       const mix = (x,y) => x + (y-x)*blend;
       const fit = Math.min(1, available / mix(a.width, b.width));
@@ -204,8 +128,7 @@ window.BCAStudioStage = (() => {
         }
         renderer.setClearColor(0, 0);
         canvas.dataset.renderer = 'webgl';
-        detail = createDetail();
-        canvas.dataset.pointCount = String(baseCount + extraCount);
+        canvas.dataset.pointCount = String(baseCount);
       }
       renderer.setPixelRatio(Math.min(devicePixelRatio || 1, w <= 760 ? 1.6 : 2));
       renderer.setSize(w, h, false);
@@ -214,7 +137,7 @@ window.BCAStudioStage = (() => {
       width = height * camera.aspect;
       u.uHalfW.value = width / 2;
       available = width * (narrow.matches ? .97 : Math.min(.58, hero.clientWidth * .65 / w));
-      u.uPix.value = renderer.getPixelRatio() * (baseCount < 20000 ? 1.07 : Math.min(1.35, Math.max(.83, h / 665)));
+      u.uPix.value = renderer.getPixelRatio() * (baseCount < 20000 ? 1 : Math.min(1.1, Math.max(.85, h / 800)));
       start();
     }
     function preference() {
