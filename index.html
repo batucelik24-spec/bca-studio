@@ -563,6 +563,10 @@ html{scrollbar-gutter:stable}
 .lb-fig img{max-width:100%;max-height:calc(100vh - 140px);object-fit:contain;display:block;transition:opacity .3s ease,transform .45s cubic-bezier(.2,.8,.2,1)}
 .lb-fig img.out{opacity:0;transform:translateX(calc(var(--dir,1) * -30px)) scale(.985)}
 .lb-fig img.white{background:#fff}
+#lb-original{font-size:14px;text-decoration:underline;text-underline-offset:4px}
+#v-project[data-project="TOR"] .dg-media{aspect-ratio:16/9}
+#v-project[data-project="TOR"] .dg-media img{mix-blend-mode:normal;transform:none}
+@media(min-width:761px){#v-project[data-project="TOR"] .px-hero.tall h1{font-size:clamp(48px,7.4vw,148px)}}
 .lb-fig figcaption{color:#A1A1A6;font-size:14px;text-align:center;max-width:70ch}
 .lb-count{position:fixed;left:max(24px,env(safe-area-inset-left,0px));top:calc(22px + env(safe-area-inset-top,0px));color:#F5F5F7;font-size:13px;letter-spacing:.2em;font-variant-numeric:tabular-nums}
 .lb-btn{position:fixed;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:24px;line-height:1;cursor:pointer;transition:background-color .25s}
@@ -913,7 +917,7 @@ html{overflow-wrap:break-word}
 </article>
 
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Görsel görüntüleyici" hidden>
-  <figure class="lb-fig"><img id="lb-img" alt=""><div id="lb-motion" class="lb-motion" hidden></div><figcaption id="lb-cap"></figcaption></figure>
+  <figure class="lb-fig"><img id="lb-img" alt=""><div id="lb-motion" class="lb-motion" hidden></div><figcaption id="lb-cap"></figcaption><a id="lb-original" target="_blank" rel="noopener" hidden>Tam boyutta aç ↗</a></figure>
   <span class="lb-count" id="lb-count"></span>
   <button type="button" class="lb-btn lb-x" id="lb-close" aria-label="Kapat">×</button>
   <button type="button" class="lb-btn lb-prev" id="lb-prev" aria-label="Önceki görsel">‹</button>
@@ -1023,6 +1027,7 @@ html{overflow-wrap:break-word}
 <script src="pace-data.js?v=20261102"></script>
 <script src="urban-hub-data.js?v=20261105"></script>
 <script src="lab-rig-data.js?v=20261105"></script>
+<script src="torii-data.js?v=1"></script>
 <script src="portfolio-data.js?v=20261117-soc"></script>
 <script src="stc-motion-data.js?v=20261102-complete"></script>
 <script src="alpha-motion.js?v=20261102-embedded"></script>
@@ -1152,6 +1157,7 @@ PROJECTS.push({"code": "ABR", "studio": true, "name": "ArchBrick", "img": "img/a
 if(window.BCAPace) PROJECTS.push(window.BCAPace.project);
 if(window.BCAUrbanHub) PROJECTS.push(window.BCAUrbanHub.project);
 if(window.BCALabRig) PROJECTS.push(window.BCALabRig.project);
+if(window.BCATorii) PROJECTS.push(window.BCATorii.project);
 const P = code => PROJECTS.findIndex(p=>p.code===code);
 /* where the main mass sits in each render (x%, y% from the top-left); every crop keeps this point in frame */
 const FOCUS = {
@@ -1171,7 +1177,7 @@ const WIDE_ONLY = ['img/covers/tas-extended.jpg'];
 SITE.base.focus = JSON.parse(JSON.stringify(FOCUS));
 Object.assign(FOCUS, CONTENT.focus || {});
 const fp = src => { const f = FOCUS[src]; return f ? f[0]+'% '+f[1]+'%' : '50% 50%'; };
-const portfolioMedia = {...window.BCAPortfolio?.media,...window.BCAPace?.media,...window.BCAUrbanHub?.media,...window.BCALabRig?.media};
+const portfolioMedia = {...window.BCAPortfolio?.media,...window.BCAPace?.media,...window.BCAUrbanHub?.media,...window.BCALabRig?.media,...window.BCATorii?.media};
 Object.entries(window.BCAPortfolio?.projects || {}).forEach(([code, entry])=>{
   const p = PROJECTS.find(p=>p.code===code);
   if(p) ['img','gallery','desc'].forEach(k=>{ if(entry[k]) p[k] = entry[k]; });
@@ -1489,7 +1495,7 @@ addEventListener('resize',()=>{
 /* ---------- studio page grids ---------- */
 function renderStudioGrids(){
 document.querySelectorAll('[data-project-note]').forEach(note=>{ const p=PROJECTS[P(note.dataset.projectNote)]; note.hidden=!p || !!p.hidden; });
-$('grid-s').innerHTML = [{p:P('BDP'), m:'Ürün tasarımı · 2025'}].concat(PROJECTS.map((p,i)=>p.added && p.studio ? {p:i} : null).filter(Boolean)).filter(k=>k.p>=0 && !PROJECTS[k.p].hidden).map(k=>cardHTML(k,'s')).join('');
+$('grid-s').innerHTML = [{p:P('TOR')}, {p:P('BDP'), m:'Ürün tasarımı · 2025'}].concat(PROJECTS.map((p,i)=>p.added && p.studio ? {p:i} : null).filter(Boolean)).filter(k=>k.p>=0 && !PROJECTS[k.p].hidden).map(k=>cardHTML(k,'s')).join('');
 $('grid-x').innerHTML = [{p:P('DYF'), m:'Cephe · Veri'}, {p:P('WA'), m:'Yapay zekâ destekli cephe'}].map(k=>cardHTML(k,'s')).join('');
 reveal($('grid-x'));
 $('grid-research').innerHTML=[{p:P('ABR'),m:'Malzeme tasarımı · ArchBrick'},{p:P('AUL'),m:'Deney düzeneği tasarımı · Ar-Ge'}].filter(k=>k.p>=0&&!PROJECTS[k.p].hidden).map(k=>cardHTML(k,'s')).join('');
@@ -1509,6 +1515,7 @@ renderBand();
 /* ---------- diagrams from the portfolio: concept sheets and project details ---------- */
 const DG = 'img/dg/';
 const SHEETS = {
+  TOR:window.BCATorii?.sheet,
   AUL:window.BCALabRig?.sheet,
   HUB:window.BCAUrbanHub?.sheet,
   PCE:window.BCAPace?.sheet,
@@ -1735,6 +1742,7 @@ function renderProject(i){
   heroSec.classList.toggle('lab-cover',p.code==='AUL');
   hero.src = p.img; hero.alt = p.name; hero.style.objectPosition = fp(p.img);
   const heroMedia=portfolioMedia[p.img];
+  if(p.code==='TOR' && heroMedia?.caption) hero.alt=heroMedia.caption;
   if(heroMedia){hero.srcset=heroMedia.variants.map(v=>v[0]+' '+v[1]+'w').join(', ');hero.sizes='100vw';}
   else {hero.removeAttribute('srcset');hero.removeAttribute('sizes');}
   $('px-hero-bg').src = heroMedia ? heroMedia.variants[Math.min(1,heroMedia.variants.length-1)][0] : p.img;
@@ -1780,6 +1788,7 @@ function renderProject(i){
   $('px-detail-dg').hidden = !dd.length;
   $('px-detail').hidden = !dd.length && $('px-detail-head').hidden;
   renderProjectFilm(p);
+  $('px-images').hidden = p.code==='TOR' && !p.gallery?.length;
   /* section numbers follow what is shown */
   let n = 1; ['px-lead-anchor','px-concept','px-detail','px-film','px-images'].forEach(id=>{ const el = $(id); if(!el.hidden) el.querySelector('.px-label .n').textContent = String(n++).padStart(2,'0'); });
   /* 04 images */
@@ -1795,7 +1804,7 @@ function renderProject(i){
   pubs.innerHTML=p.publications ? '<div class="px-label"><span class="track">Bilimsel yayınlar</span></div><p class="pub-intro">ArchBrick üzerine yayımlanan iki araştırma. Bulgular, çalışmalarda belirtilen malzeme, model ve yükleme koşulları için değerlendirilmelidir.</p><div class="publication-grid">'+p.publications.map(q=>'<a class="publication" href="https://doi.org/'+q.doi+'" target="_blank" rel="noopener"><span class="track">'+q.journal+'</span><h3>'+q.title+'</h3><p>'+q.authors+'</p><p>'+q.summary+'</p><span class="publication-link">Makaleyi incele ↗</span></a>').join('')+'</div><div class="archbrick-links"><a href="https://archbrick.com.tr/" target="_blank" rel="noopener">ArchBrick resmî sitesi ↗</a><a href="https://www.instagram.com/archbrickdesign/" target="_blank" rel="noopener">Instagram ↗</a><a href="https://kurumsaliletisim.ankara.edu.tr/2026/08/14/ankara-universitesinden-yigma-yapilarin-deprem-dayanimina-yenilikci-cozum/" target="_blank" rel="noopener">Üniversite · Buluş ve lisanslama ↗</a></div><p class="archbrick-note">Kapak, gerçek prototip fotoğrafları referans alınarak yapay zekâ ile hazırlanmış temsili stüdyo görselidir. Galerideki üretim ve deney fotoğrafları ArchBrick kaynaklarından sunulmuştur. Patent başvurusu hak sahipliği Ankara Üniversitesine, buluş sahipliği Dr. Alper Çelik’e aittir.</p>' : '';
 
   /* next */
-  const st = projCtx === 's', STUDIO_SET = ['ABR','AUL','PCE','BDP','DYF','WA'];
+  const st = projCtx === 's', STUDIO_SET = ['ABR','AUL','PCE','TOR','BDP','DYF','WA'];
   const list = (st ? STUDIO_SET.map(c=>PROJECTS[P(c)]) : PROJECTS.filter(q=>!q.studio)).filter(q=>q && !q.hidden), nx = list[(list.indexOf(p) + 1) % list.length] || p;
   $('pd-next').setAttribute('href', '#'+projCtx+'-'+nx.code);
   $('px-ctx').textContent = st ? 'Stüdyo' : 'Mimarlık';
@@ -1813,6 +1822,10 @@ function lbShow(k, dir){
   const swap = ()=>{ lbMotion.replaceChildren();lbMotion.hidden=!it.motion;lbImg.hidden=!!it.motion;
     if(it.motion){const motion=document.createElement('alpha-motion');motion.setAttribute('src',it.motion);motion.setAttribute('poster',it.src);motion.setAttribute('label',it.cap||'Diyagram');motion.setAttribute('expanded','');lbMotion.append(motion);}
     else {lbImg.src = it.src;lbImg.alt = it.cap || '';}
+    const original = portfolioMedia[it.src]?.original;
+    $('lb-original').hidden = !original;
+    if(original) $('lb-original').href = original;
+    else $('lb-original').removeAttribute('href');
     lbImg.classList.toggle('white', !!it.white); $('lb-cap').textContent = it.cap || ''; $('lb-count').textContent = String(lbI+1).padStart(2,'0') + ' / ' + String(lbSet.length).padStart(2,'0'); };
   if(dir && !reduce){ lbImg.style.setProperty('--dir', dir); lbImg.classList.add('out'); lbSwapTimer=setTimeout(()=>{ swap(); lbImg.style.setProperty('--dir', -dir); requestAnimationFrame(()=>lbImg.classList.remove('out')); }, 220); }
   else swap();
