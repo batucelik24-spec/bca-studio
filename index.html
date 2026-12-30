@@ -2336,14 +2336,14 @@ const plane = new THREE.Mesh(new THREE.PlaneGeometry(1,1), imgMat); plane.positi
 /* ---------- studio forms (each N points) ---------- */
 const R = Math.random, TAU = Math.PI*2;
 
-/* per-form placement: the form grows past the frame on one side, the other side stays empty for the text */
-const LAYOUT = [   /* all forms sit to the right and grow past the frame; the left stays open for the text */
-  {x: 3.3, y: 0.3,  s: 1.45},  /* butterfly */
-  {x: 3.4, y:-0.1,  s: 1.5},   /* peony */
-  {x: 3.6, y: 0.1,  s: 1.15},  /* cosmos */
-  {x: 3.2, y: 0.1,  s: 1.05},  /* black hole */
-  {x: 3.5, y: 0.9,  s: 1.2},   /* jellyfish */
-  {x: 3.5, y: 0.2,  s: 0.92}   /* bouquet */
+/* Optical centres and scales for the space between the home navigation links. */
+const LAYOUT = [
+  {x:0, y:-.25, s:.91},   /* butterfly */
+  {x:0, y:0,    s:1.2},    /* peony */
+  {x:0, y:0,    s:.88},    /* cosmos */
+  {x:0, y:0,    s:.78},    /* black hole */
+  {x:-.56,y:.62,s:.75},    /* jellyfish */
+  {x:0, y:1.68, s:.51}     /* bouquet */
 ];
 /* the same point anatomy as Studio (studio-forms.js); motion is computed per point on the GPU */
 const FORM_DATA = BCAStudioForms.names.map((_,i)=>BCAStudioForms.make(i, N));
@@ -2579,11 +2579,13 @@ function frame(){
   pMat.uniforms.uKa.value = ci; pMat.uniforms.uKb.value = nx;
   pMat.uniforms.uWa.value = 1-bl; pMat.uniforms.uWb.value = bl;
   pMat.uniforms.uMorph.value = Math.sin(bl*Math.PI);
-  /* placement: grow to one side, keep the other empty; text moves to the empty side */
-  const La = LAYOUT[ci], Lb = LAYOUT[nx], narrow = W < 900, fit = Math.min(1, PW/12.5);
-  const lxv = narrow ? 0 : (La.x + (Lb.x-La.x)*bl)*fit, lyv = (La.y + (Lb.y-La.y)*bl) + (narrow ? 0.8 : 0);
-  pMat.uniforms.uScale.value = (La.s + (Lb.s-La.s)*bl) * (narrow ? 0.7 : 1);
-  pMat.uniforms.uPos.value.set(lxv, lyv, 0);
+  // On phones the links sit below the form. Elsewhere reserve both side margins.
+  const La=LAYOUT[ci], Lb=LAYOUT[nx], phone=innerWidth<=760;
+  const fit=Math.min(1,PW/(phone?7:12.5));
+  const scale=(La.s+(Lb.s-La.s)*bl)*fit;
+  pMat.uniforms.uScale.value=scale;
+  pMat.uniforms.uPos.value.set((La.x+(Lb.x-La.x)*bl)*scale,
+    (La.y+(Lb.y-La.y)*bl)*scale+(phone ? .58 : 0),0);
   const shown = bl < 0.5 ? ci : nx;
   if(shown !== formIdx){ formIdx = shown; if(mode==='studio') hudText(); }
 
