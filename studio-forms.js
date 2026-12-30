@@ -257,11 +257,11 @@
   const names=['Kelebek','Çiçek','Uzay','Kara delik','Denizanası','Çiçekler'];
   const samplers=[butterfly,flower,cosmos,blackhole,jellyfish,bouquet];
   const DUST=[.035,.036,.035,.028,.03,.03],DUSTR=[.55,.5,.8,.7,.6,.7];
-  // The home image dissolves into a looser cloud. Studio retains the fine linework.
+  // Both stages use the home profile. A second seed adds samples to the larger Studio view.
   const HOME_DUST=[.08,.08,.07,.06,.08,.07];
-  function make(index,count,view='studio'){
+  function make(index,count,view='studio',seedOffset=0){
     const detailed=view!=='home';
-    const r=random(4103+index*7919),positions=new Float32Array(count*3),details=new Float32Array(count*4);
+    const r=random(4103+index*7919+seedOffset),positions=new Float32Array(count*3),details=new Float32Array(count*4);
     let i=0;
     const out=(x,y,z,f,part,c,d)=>{positions[i*3]=x;positions[i*3+1]=y;positions[i*3+2]=z;details[i*4]=f;details[i*4+1]=part;details[i*4+2]=c;details[i*4+3]=d;};
     const dust=Math.floor(count*(detailed ? DUST : HOME_DUST)[index]);
