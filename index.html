@@ -319,7 +319,7 @@ dialog#proj.closing::backdrop{animation:fadeout .26s ease forwards}
 
 /* hologram on card hover */
 .thumb .holo{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
-.thumb.holo-on::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(127,233,255,.07) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.35))}
+.thumb.holo-on::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.35))}
 .thumb .badge,.thumb .status{z-index:3}
 
 .portrait.photo{background:#fff}
@@ -587,6 +587,7 @@ html{scrollbar-gutter:stable}
 /* hero: tall renders stand whole at the right, a blurred copy fills the frame */
 #px-hero-bg{display:none}
 .px-hero.tall #px-hero-bg{display:block;position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;filter:blur(38px) brightness(.55) saturate(1.1);transform:none}
+#arch-trigger-TOR .thumb{aspect-ratio:1.48}
 .px-hero.tall #px-hero-img{inset:auto;top:0;right:max(24px,7vw);left:auto;width:auto;height:100%;max-width:56vw;object-fit:contain;object-position:50% 50%;box-shadow:0 0 120px rgba(0,0,0,.45)}
 .px-hero.tall .px-shade{background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.1) 55%,rgba(0,0,0,0)),linear-gradient(180deg,rgba(0,0,0,.4),rgba(0,0,0,0) 25%)}
 .px-hero.tall .px-hud{right:auto;left:max(24px,5vw);top:16vh}
@@ -675,25 +676,6 @@ html{overflow-wrap:break-word}
 @media(max-width:360px){.people{grid-template-columns:1fr}.feat-bars button{width:18px}.feat-ui{gap:4px}}
 
 
-#v-studio{position:relative;isolation:isolate}
-#v-studio>#s-form{position:fixed;inset:0;width:100%;height:100svh;max-width:none;aspect-ratio:auto;pointer-events:none;z-index:-1;opacity:.5}
-#v-studio>.wrap{position:relative}
-.s-hero{display:block;min-height:70svh;display:flex;align-items:center}
-.s-hero .page-head{max-width:600px}
-.studio-intro{max-width:900px;padding-block:64px 100px}
-.studio-intro h2{font-size:clamp(34px,5vw,64px);line-height:1.08;font-weight:300;letter-spacing:-.03em;margin:24px 0 40px}
-.studio-copy{display:grid;grid-template-columns:1fr 1fr;gap:40px;color:var(--muted);line-height:1.7}
-.studio-copy p{margin:0}
-.studio-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;align-items:start}
-.studio-category{min-width:0;border-top:1px solid var(--line);padding-top:24px}
-.studio-category h2{font-size:clamp(26px,2.8vw,38px);font-weight:300;line-height:1.15;margin:20px 0}
-.studio-category>p{color:var(--muted);min-height:72px}
-.studio-entry,.studio-empty{display:flex;flex-direction:column;gap:12px;padding:24px 0;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
-.studio-entry strong{font-size:23px;color:var(--fg);font-weight:400}
-.studio-category .card{padding-block:24px;border-top:1px solid var(--line)}
-.studio-category .thumb{aspect-ratio:4/3;border-radius:12px}
-#v-studio .lab,#v-studio .notes,#v-studio .svc{background:rgba(245,245,247,.85)}
-@media(max-width:760px){.s-hero{min-height:65svh}.studio-copy,.studio-categories{grid-template-columns:1fr;gap:28px}.studio-intro{padding-block:32px 56px}.studio-category>p{min-height:0}.studio-categories{gap:48px}#v-studio>#s-form{opacity:.32}}
 
 /* Mobile home: scrolling drives the image-to-particle transition. */
 @media(max-width:760px){
@@ -736,7 +718,7 @@ html{overflow-wrap:break-word}
 @media(max-width:760px){.arch-evidence{padding-block:40px}.evidence-result,.evidence-figures{grid-template-columns:1fr;gap:24px}.evidence-result{padding:24px}.evidence-figures .evidence-media{height:260px}.evidence-metrics{gap:14px}.evidence-metrics dt{font-size:12px}.evidence-metrics dd{font-size:32px}}
 </style>
 <link rel="stylesheet" href="contact.css?v=20261111-2">
-<link rel="stylesheet" href="architecture-flow.css?v=20261102-credit">
+<link rel="stylesheet" href="architecture-flow.css?v=portfolio-1">
 <link rel="stylesheet" href="urban-hub.css?v=20261105">
 <link rel="stylesheet" href="lab-rig.css?v=20261105">
 
@@ -812,9 +794,19 @@ html{overflow-wrap:break-word}
     <div class="page-head"><span class="track muted">Batuhan Çelik</span><h1>Mimarlık</h1><p data-edit="arch.lead">Kamusal yapılar, stadyumlar, yarışmalar ve konseptler.</p></div>
     <div class="toolbar">
       <div class="pills" id="filters" role="group" aria-label="Kategoriye göre süz"></div>
-      <span class="arch-count" id="arch-count" aria-live="polite"></span>
+      <div class="arch-tools">
+        <label class="arch-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="arch-search" autocomplete="off" aria-label="Proje veya konum ara" placeholder="Proje veya konum ara">
+        </label>
+        <span class="arch-count" id="arch-count" aria-live="polite"></span>
+        <div id="arch-layout" role="group" aria-label="Görünüm">
+          <button data-layout="grid" aria-pressed="true" aria-label="Galeri görünümü" title="Galeri görünümü"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M2 2h7v7H2zm9 0h7v7h-7zM2 11h7v7H2zm9 0h7v7h-7z"/></svg></button>
+          <button data-layout="list" aria-pressed="false" aria-label="Liste görünümü" title="Liste görünümü"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M2 4h16M2 10h16M2 16h16"/></svg></button>
+        </div>
+      </div>
+      <div id="arch-empty" hidden><span>Eşleşen proje bulunamadı.</span> <button type="button">Filtreleri temizle</button></div>
     </div>
-    <div class="arch-flow" id="arch-flow" aria-label="Mimari projeler"></div>
+    <div class="arch-flow" data-layout="grid" id="arch-flow" aria-label="Mimari projeler"></div>
     <button type="button" class="arch-float" id="arch-float" aria-hidden="true" tabindex="-1"><span>Projeyi kapat</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <section class="awards">
       <span class="track muted">Ödüller ve yarışmalar</span>
@@ -926,32 +918,43 @@ html{overflow-wrap:break-word}
 
 <!-- ================= STUDIO ================= -->
 <main id="v-studio" class="view" hidden>
-  <canvas id="s-form" aria-hidden="true"></canvas>
   <header class="topbar"><div class="wrap">
     <a class="brand" href="#home"><svg class="logo" viewBox="0 0 773 972"><use href="#bca-logo"/></svg><span>Stüdyo</span></a>
     <nav aria-label="Sayfalar"><a href="#home" class="hide-s">Ana sayfa</a><a href="#studio" aria-current="page">Stüdyo</a><a href="#architecture">Mimarlık ›</a><button type="button" class="contact-trigger" data-contact-open aria-haspopup="dialog" aria-controls="contact-panel" translate="no">Contact</button></nav>
   </div></header>
   <div class="wrap">
     <div class="s-hero">
-      <div class="page-head"><span class="track muted">BCA</span><h1>Stüdyo</h1><p data-edit="studio.lead">Tasarım araştırmaları, deneysel yöntemler ve yeni üretim biçimleri için açık bir çalışma alanı.</p></div>
-
+      <div class="page-head">
+        <h1>Stüdyo</h1>
+        <p data-edit="studio.lead">Tasarım araştırmaları, deneysel yöntemler ve yeni üretim biçimleri için açık bir çalışma alanı.</p>
+      </div>
+      <canvas id="s-form" aria-hidden="true"></canvas>
     </div>
+    <section class="studio-works" aria-label="Stüdyo çalışma alanları">
+      <div class="studio-toolbar">
+        <div id="studio-filters" role="group" aria-label="Kategoriye göre süz">
+          <button data-group="all" aria-pressed="true"><span>Tümü</span><sup></sup></button>
+          <button data-group="projects" aria-pressed="false"><span>Projeler</span><sup></sup></button>
+          <button data-group="apps" aria-pressed="false"><span>Uygulamalar</span><sup></sup></button>
+          <button data-group="research" aria-pressed="false"><span>Ar-Ge</span><sup></sup></button>
+        </div>
+        <div id="studio-layout" role="group" aria-label="Görünüm">
+          <button data-layout="grid" aria-pressed="true" aria-label="Galeri görünümü" title="Galeri görünümü"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M2 2h7v7H2zm9 0h7v7h-7zM2 11h7v7H2zm9 0h7v7h-7z"/></svg></button>
+          <button data-layout="list" aria-pressed="false" aria-label="Liste görünümü" title="Liste görünümü"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M2 4h16M2 10h16M2 16h16"/></svg></button>
+        </div>
+      </div>
+      <p data-edit="studio.cat.projects" data-caption="projects" hidden>Farklı ölçeklerde tasarımlar ve deneysel üretimler.</p>
+      <p data-edit="studio.cat.apps" data-caption="apps" hidden>Fikirleri gündelik deneyimlere dönüştüren dijital ürünler.</p>
+      <p data-edit="studio.cat.research" data-caption="research" hidden>Yeni yöntemleri araştırdığımız deneyler ve atölyeler.</p>
+      <div id="grid-s" data-layout="grid"></div>
+      <div class="studio-entry" data-caption="research" hidden><span class="track muted">Atölye</span><strong>AI [UN]Plugged</strong><span>Tasarım sürecinde yapay zekâ üzerine araştırma ve denemeler.</span></div>
+    </section>
 
     <section class="s-sec studio-intro">
       <span class="track muted">Araştır · Tasarla · Geliştir</span>
       <h2 data-edit="studio.intro.title">Fikirleri deneyerek<br>hayata geçiriyoruz.</h2>
       <div class="studio-copy" data-edit="studio.intro.text"><p>Stüdyo’da tasarımın nasıl yapıldığını da araştırıyoruz. Malzeme denemeleri, görsel araştırmalar, ürünler, dijital deneyimler ve yaratıcı araçlar üzerinden farklı düşünme ve üretme biçimlerini bir araya getiriyoruz.</p><p>Amacımız, deneysel yöntemler geliştirerek tasarımın olanaklarını genişletmek. Sonucu baştan belirlemek yerine denemelerden öğreniyor; fikirleri prototiplerle sınayıp yeni işlere, araçlara ve başkalarının da kullanabileceği yöntemlere dönüştürüyoruz.</p></div>
     </section>
-    <section class="s-sec studio-categories" aria-label="Stüdyo çalışma alanları">
-      <div class="studio-category"><span class="track muted">01</span><h2>Projeler</h2><p data-edit="studio.cat.projects">Farklı ölçeklerde tasarımlar ve deneysel üretimler.</p><div id="grid-s"></div><div id="grid-x"></div></div>
-      <div class="studio-category"><span class="track muted">02</span><h2>Uygulama ve<br>Yazılımlar</h2><p data-edit="studio.cat.apps">Fikirleri gündelik deneyimlere dönüştüren dijital ürünler.</p><div id="grid-apps"></div></div>
-      <div class="studio-category"><span class="track muted">03</span><h2>Ar-Ge</h2><p data-edit="studio.cat.research">Yeni yöntemleri araştırdığımız deneyler ve atölyeler.</p><div id="grid-research"></div><div class="studio-entry"><span class="track muted">Atölye</span><strong>AI [UN]Plugged</strong><span>Tasarım sürecinde yapay zekâ üzerine araştırma ve denemeler.</span></div></div>
-    </section>
-
-
-
-
-
     <section class="s-sec">
       <div class="s-head"><h2>Notlar</h2><p data-edit="studio.notes.lead">Araştırma yazıları ve süreç günlükleri.</p></div>
       <div class="notes">
@@ -1020,19 +1023,19 @@ html{overflow-wrap:break-word}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="holograms.js?v=20261105-lab"></script>
-<script src="hologram-transition.js?v=20261102"></script>
+<script src="holograms.js?v=torii-1"></script>
+<script src="hologram-transition.js?v=detail-1"></script>
 <link rel="stylesheet" href="pace.css?v=20261102">
-<link rel="stylesheet" href="studio-particles.css?v=20261102-cycle">
+<link rel="stylesheet" href="studio-particles.css?v=studio-2">
 <script src="pace-data.js?v=20261102"></script>
 <script src="urban-hub-data.js?v=20261105"></script>
 <script src="lab-rig-data.js?v=20261105"></script>
-<script src="torii-data.js?v=1"></script>
+<script src="torii-data.js?v=2"></script>
 <script src="portfolio-data.js?v=20261117-soc"></script>
 <script src="stc-motion-data.js?v=20261102-complete"></script>
 <script src="alpha-motion.js?v=20261102-embedded"></script>
-<script src="studio-forms.js?v=20261102-sync"></script>
-<script src="content.js?v=20261117-bdp"></script>
+<script src="studio-forms.js?v=detail-1"></script>
+<script src="content.js?v=studio-2"></script>
 <script>/* editor preview: ?draft shows the unpublished draft from this browser only */
 window.BCA_PUBLISHED = window.BCA_CONTENT;
 try{ if(/[?&]draft\b/.test(location.search)){ const d = localStorage.getItem('bca-editor-draft'); if(d) window.BCA_CONTENT = JSON.parse(d); } }catch(e){}</script>
@@ -1238,7 +1241,7 @@ function imageVariants(src, sizes){
 IMAGES.forEach(im=>{ const f = FOCUS[im.src]; if(f) im.focus = [f[0]/100, 1 - f[1]/100]; });
 const isPhone = innerWidth <= 760;
 const touchDevice = matchMedia('(hover:none) and (pointer:coarse)').matches;
-const N = isPhone ? 14000 : 80000;
+const N = isPhone ? 22000 : 104000;
 
 const TEAM = [
   {n:'Batuhan Çelik', r:'Kurucu · Mimar · Yazılım Geliştirici', i:'BÇ', img:'img/pf/batuhan-celik-portrait.png', b:'Erzincan, 2001. Ondokuz Mayıs Üniversitesi Mimarlık. Bahadır Kul Architects’te tasarım ekibi lideri, EERI Seismic Design OMU Chapter kurucu üyesi. Mimarlık kadar dijital sanatla da ilgileniyor.', profile:window.BCAPortfolio?.profile},
@@ -1303,6 +1306,7 @@ addEventListener('hashchange',()=>closeTeamProfile(true));
 
 /* ---------- project extras: categories, location for the list, model ↔ render pairs ---------- */
 const EXTRA = {
+  TOR:{cats:['Geçit'],year:'—'},
   HUB:{cats:['Kamusal','Kültür'], year:'—'},
   OPR:{cats:['Kamusal','Kültür'], year:'2026', compare:['img/p/hall-model.jpg','img/p/hall-sunset.jpg']},
   TAS:{cats:['Stadyum'], year:'2026', compare:['img/entry/city-model.jpg','img/entry/aerial.jpg']},
@@ -1321,7 +1325,7 @@ const EXTRA = {
   PCE:{cats:[], year:'2026'}
 };
 PROJECTS.forEach(p=>Object.assign(p, EXTRA[p.code] || {cats:[], year:'—'}));
-SITE.cats = ['Stadyum','Kamusal','Kültür','Yarışma','Yüksek yapı','Konut','Konsept','İç mekân'];
+SITE.cats = ['Stadyum','Kamusal','Kültür','Yarışma','Yüksek yapı','Konut','Konsept','İç mekân','Geçit'];
 SITE.base.projects = JSON.parse(JSON.stringify(PROJECTS.map(p=>({code:p.code, studio:!!p.studio, name:p.name, kind:p.kind, line:p.line, year:p.year, cats:p.cats||[], facts:p.facts||[], desc:p.desc||[], img:p.img, thumb:p.thumb||'', gallery:p.gallery||[], badge:p.badge||'', hidden:false}))));
 (CONTENT.added || []).forEach(n=>{ if(n && n.code && !PROJECTS.some(p=>p.code===n.code)) PROJECTS.push(Object.assign({facts:[], desc:[], gallery:[], cats:[], year:'—', kind:'', line:'', img:''}, n, {added:true})); });
 const EDITABLE = ['name','kind','line','year','cats','facts','desc','img','thumb','gallery','badge','hidden','order'];
@@ -1329,46 +1333,62 @@ Object.entries(CONTENT.projects || {}).forEach(([code, o])=>{ const p = PROJECTS
 const byOrder = (a, b) => (PROJECTS[a].order ?? a) - (PROJECTS[b].order ?? b);
 const factOf = (p, k) => (p.facts.find(f=>f[0]===k) || ['',''])[1];
 
-function cardHTML(k, ctx){
-  if(k.p != null){
-    const p = PROJECTS[k.p], ci = p.thumb || p.img;
-    return '<a class="card" href="#'+(ctx || 'p')+'-'+p.code+'">'+
-      '<div class="thumb"><img src="'+ci+'"'+imageVariants(ci,'(max-width: 760px) 90vw, 45vw')+' alt="" loading="lazy" style="object-position:'+fp(ci)+'">'+(p.badge?'<span class="badge">'+p.badge+'</span>':'')+'</div>'+
-      '<div class="meta"><span class="kind">'+(k.m || p.kind)+'</span><strong>'+p.name+'</strong><p>'+p.line+'</p></div></a>';
-  }
-  return '<div class="card" style="cursor:default"><div class="thumb ph">Görsel eklenecek'+(k.st?'<span class="status">'+k.st+'</span>':'')+'</div>'+
-    '<div class="meta"><span class="kind">'+k.c+'</span><strong>'+k.n+'</strong><p>'+k.l+'</p></div></div>';
-}
-
 /* ---------- architecture: vertical project flow ---------- */
 /* images settle into place as they enter the viewport */
 const revealIO = new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); revealIO.unobserve(e.target); } }), {rootMargin:'0px 0px -8% 0px'});
 function reveal(root){ if(reduce) return; root.querySelectorAll('.thumb img, .pd-gallery img, .px-fig img').forEach(el=>{ el.classList.add('rv'); revealIO.observe(el); }); }
-const CATS = ['Tümü','Stadyum','Kamusal','Yarışma','Yüksek yapı','Konut','Konsept','İç mekân'];
+const CATS = ['Tümü',...SITE.cats];
+Object.assign(window.BCA_EN=window.BCA_EN||{},{
+  '3B model':'3D model','Geçit':'Gateway','Kültür':'Culture','Proje veya konum ara':'Search projects or places',
+  'Eşleşen proje bulunamadı.':'No matching projects.', 'Filtreleri temizle':'Clear filters'
+});
 let cat = 'Tümü', archOpenCode = null, archAnimation = null, archScrollFrame = 0, archMotionId = 0, archGhosts = [], archPendingHologram = null, archHologramBridge = null;
 let archReturnTop = 80;
 const projectPane = $('v-project'), projectDock = document.createComment('Project detail home');
 projectPane.before(projectDock);
 $('filters').innerHTML = CATS.map(c=>'<button type="button" data-cat="'+c+'" aria-pressed="'+(c===cat)+'">'+c+'</button>').join('');
-$('filters').addEventListener('click', e=>{
-  const b = e.target.closest('button'); if(!b) return;
+const normalizeSearch = value=>value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i');
+function resetArchPanel(){
   closeArchProject({animate:false,restore:false});
   if(location.hash.startsWith('#p-')) history.replaceState(history.state,'','#architecture');
+}
+$('filters').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  resetArchPanel();
   cat = b.dataset.cat; renderArch();
 });
+$('arch-search').addEventListener('input',()=>{resetArchPanel();renderArch();});
+$('arch-empty').querySelector('button').addEventListener('click',()=>{
+  $('arch-search').value='';cat='Tümü';renderArch();$('arch-search').focus();
+});
+$('arch-layout').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  document.dispatchEvent(new Event('bca-architecture-change'));
+  for(const el of $('arch-layout').children) el.setAttribute('aria-pressed',el===b);
+  $('arch-flow').dataset.layout=b.dataset.layout;
+});
 function renderArch(){
-  const idx = PROJECTS.map((_,i)=>i).filter(i=> !PROJECTS[i].studio && !PROJECTS[i].hidden && (cat === 'Tümü' || PROJECTS[i].cats.includes(cat))).sort(byOrder);
+  const query=normalizeSearch($('arch-search').value.trim());
+  const idx = PROJECTS.map((_,i)=>i).filter(i=>{
+    const p=PROJECTS[i];
+    if(p.studio || p.hidden || (cat!=='Tümü'&&!p.cats.includes(cat)))return false;
+    if(!query)return true;
+    const fields=[p.name,p.kind,p.year,...p.cats,factOf(p,'Konum'),factOf(p,'Proje konumu')];
+    return normalizeSearch(fields.concat(fields.map(v=>window.BCA_I18N.t(v))).join(' ')).includes(query);
+  }).sort(byOrder);
+  $('arch-empty').hidden=idx.length>0;
   document.dispatchEvent(new Event('bca-architecture-change'));
   [...$('filters').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.cat===cat));
   $('arch-count').textContent = String(idx.length).padStart(2,'0')+' PROJE';
   $('arch-flow').innerHTML = idx.map((i,n)=>{const p=PROJECTS[i], loc=factOf(p,'Konum')||factOf(p,'Proje konumu');
     return '<section class="arch-entry" id="arch-entry-'+p.code+'">'+
       '<a class="arch-trigger card" id="arch-trigger-'+p.code+'" href="#p-'+p.code+'" aria-expanded="false" aria-controls="arch-panel-'+p.code+'" aria-label="'+escapeAttr(p.name)+' — proje detayları">'+
-      '<div class="meta"><span class="arch-index">'+String(n+1).padStart(2,'0')+' / '+p.year+'</span><h2>'+p.name+'</h2><span class="kind">'+p.kind+'</span>'+(loc?'<span class="arch-location">'+loc+'</span>':'')+'</div>'+
+      '<div class="meta"><span class="arch-index">'+String(n+1).padStart(2,'0')+(p.year && p.year!=='—'?' / '+p.year:'')+'</span><h2>'+p.name+'</h2><span class="kind">'+p.kind+'</span>'+(loc?'<span class="arch-location">'+loc+'</span>':'')+'</div>'+
       '<div class="thumb"><img src="'+p.img+'"'+imageVariants(p.img,'(max-width: 760px) 90vw, 700px')+' alt="" loading="lazy" style="object-position:'+fp(p.img)+'"></div><span class="arch-toggle-icon" aria-hidden="true">+</span></a>'+
+      (touchDevice&&!reduce&&window.BCAHolograms?.codes.includes(p.code)?'<button type="button" class="arch-model-toggle" aria-pressed="false" aria-label="3B model"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7 12 12 21 7M12 12V22"/></svg></button>':'')+
       '<div class="arch-panel" id="arch-panel-'+p.code+'" role="region" aria-label="'+escapeAttr(p.name)+' detayları" hidden><div class="arch-detail-bar"><span>'+p.name+'</span></div><div class="arch-panel-content"></div></div></section>';
   }).join('');
-  reveal($('arch-flow'));
+  if(!query)reveal($('arch-flow'));
 }
 renderArch();
 function cancelArchMotion(){
@@ -1400,7 +1420,7 @@ function morphArchCover(panel,from,to,source,duration,closing=false){
 function openArchProject(i,{animate=true,align=true}={}){
   const p=PROJECTS[i];
   if(archOpenCode===p.code&&!$('arch-entry-'+p.code).classList.contains('is-closing'))return;
-  if(!$('arch-entry-'+p.code)){releaseArchProject();cat='Tümü';renderArch();}
+  if(!$('arch-entry-'+p.code)){releaseArchProject();cat='Tümü';$('arch-search').value='';renderArch();}
   const entry=$('arch-entry-'+p.code),before=entry.getBoundingClientRect().top;
   if(archOpenCode){releaseArchProject();scrollTo({top:scrollY+entry.getBoundingClientRect().top-before,behavior:'instant'});}
   cancelArchMotion();archOpenCode=p.code;
@@ -1436,8 +1456,8 @@ function closeArchProject({animate=true,restore=true}={}){
   cancelArchMotion();
   trigger.setAttribute('aria-expanded','false');entry.classList.add('is-closing');panel.inert=true;syncArchFloat(true);
   $('px-credits').classList.remove('is-entering');$('px-credits').classList.add('is-leaving');
-  const finish=()=>{releaseArchProject();if(restore){scrollTo({top:targetY,behavior:'instant'});trigger.focus({preventScroll:true});}if(!reduce)trigger.querySelector('.meta').animate([{opacity:0},{opacity:1}],{duration:220});};
-  if(!animate||reduce){finish();return;}
+  const finish=()=>{releaseArchProject();if(restore){scrollTo({top:Math.max(0,scrollY+entry.getBoundingClientRect().top-archReturnTop),behavior:'instant'});trigger.focus({preventScroll:true});}if(!reduce)trigger.querySelector('.meta').animate([{opacity:0},{opacity:1}],{duration:220});};
+  if(!animate||reduce||$('arch-flow').dataset.layout==='grid'){finish();return;}
   const token=archMotionId;panel.classList.remove('is-opening');panel.classList.add('is-animating','is-closing');
   trigger.hidden=false;Object.assign(trigger.style,{position:'absolute',left:'0',top:'0',width:'100%'});
   const to=trigger.querySelector('.thumb img').getBoundingClientRect(),rowHeight=trigger.offsetHeight;
@@ -1492,14 +1512,53 @@ addEventListener('resize',()=>{
   else{cancelArchMotion();panel.classList.remove('is-animating','is-opening','has-hologram-bridge');}
 });
 
-/* ---------- studio page grids ---------- */
+/* Studio — one project record can also appear in Architecture. */
+Object.assign(window.BCA_EN = window.BCA_EN || {}, {
+  'Uygulamalar':'Apps', 'Görünüm':'View', 'Galeri görünümü':'Gallery view', 'Liste görünümü':'List view'
+});
+const studioGroups = {TOR:'projects', PCE:'apps', ABR:'research', DYF:'projects', WA:'projects', AUL:'research', BDP:'projects'};
+function studioWorks(){
+  const works = Object.keys(studioGroups).map(code=>PROJECTS[P(code)]).filter(Boolean);
+  return works.concat(PROJECTS.filter(p=>p.added && p.studio && !studioGroups[p.code])).filter(p=>!p.hidden);
+}
+const studioGroup = p => studioGroups[p.code] || 'projects';
+function filterStudio(group){
+  for(const button of $('studio-filters').children)
+    button.setAttribute('aria-pressed', button.dataset.group===group);
+  for(const link of $('grid-s').children)
+    link.hidden = group!=='all' && link.dataset.group!==group;
+  document.querySelectorAll('[data-caption]').forEach(el=>el.hidden=el.dataset.caption!==group);
+}
+$('studio-filters').addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if(button) filterStudio(button.dataset.group);
+});
+$('studio-layout').addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if(!button) return;
+  document.dispatchEvent(new Event('bca-architecture-change'));
+  $('grid-s').dataset.layout=button.dataset.layout;
+  for(const el of $('studio-layout').children) el.setAttribute('aria-pressed',el===button);
+});
 function renderStudioGrids(){
-document.querySelectorAll('[data-project-note]').forEach(note=>{ const p=PROJECTS[P(note.dataset.projectNote)]; note.hidden=!p || !!p.hidden; });
-$('grid-s').innerHTML = [{p:P('TOR')}, {p:P('BDP'), m:'Ürün tasarımı · 2025'}].concat(PROJECTS.map((p,i)=>p.added && p.studio ? {p:i} : null).filter(Boolean)).filter(k=>k.p>=0 && !PROJECTS[k.p].hidden).map(k=>cardHTML(k,'s')).join('');
-$('grid-x').innerHTML = [{p:P('DYF'), m:'Cephe · Veri'}, {p:P('WA'), m:'Yapay zekâ destekli cephe'}].map(k=>cardHTML(k,'s')).join('');
-reveal($('grid-x'));
-$('grid-research').innerHTML=[{p:P('ABR'),m:'Malzeme tasarımı · ArchBrick'},{p:P('AUL'),m:'Deney düzeneği tasarımı · Ar-Ge'}].filter(k=>k.p>=0&&!PROJECTS[k.p].hidden).map(k=>cardHTML(k,'s')).join('');
-if(P('PCE')>=0 && !PROJECTS[P('PCE')].hidden) $('grid-apps').innerHTML=cardHTML({p:P('PCE'),m:'Mobil uygulama · 2026'},'s');
+  document.querySelectorAll('[data-project-note]').forEach(note=>{ const p=PROJECTS[P(note.dataset.projectNote)]; note.hidden=!p || !!p.hidden; });
+  const works=studioWorks();
+  const active=$('studio-filters').querySelector('[aria-pressed="true"]').dataset.group;
+  for(const button of $('studio-filters').children){
+    const group=button.dataset.group;
+    const count=group==='all'?works.length:works.filter(p=>studioGroup(p)===group).length;
+    button.querySelector('sup').textContent=String(count).padStart(2,'0');
+    button.hidden=!count;
+  }
+  $('grid-s').innerHTML=works.map(p=>{
+    const src=p.thumb || p.img;
+    const name=escapeAttr(p.name);
+    return '<a class="card" data-group="'+studioGroup(p)+'" href="#s-'+p.code+'">'+
+      '<div class="thumb"><img src="'+escapeAttr(src)+'"'+imageVariants(src,'(max-width: 760px) 93vw, (max-width: 1240px) 47vw, 580px')+' alt="" loading="lazy" style="object-position:'+fp(src)+'"></div>'+
+      '<div class="meta"><strong>'+name+'</strong><span class="studio-kind">'+escapeAttr(p.kind)+'</span></div>'+
+      '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20 20 4M5 4h15v15" stroke="currentColor" fill="none" stroke-width="1.45"/></svg></a>';
+  }).join('');
+  filterStudio(works.some(p=>studioGroup(p)===active)?active:'all');
 }
 renderStudioGrids();
 function renderBand(){
@@ -1804,8 +1863,8 @@ function renderProject(i){
   pubs.innerHTML=p.publications ? '<div class="px-label"><span class="track">Bilimsel yayınlar</span></div><p class="pub-intro">ArchBrick üzerine yayımlanan iki araştırma. Bulgular, çalışmalarda belirtilen malzeme, model ve yükleme koşulları için değerlendirilmelidir.</p><div class="publication-grid">'+p.publications.map(q=>'<a class="publication" href="https://doi.org/'+q.doi+'" target="_blank" rel="noopener"><span class="track">'+q.journal+'</span><h3>'+q.title+'</h3><p>'+q.authors+'</p><p>'+q.summary+'</p><span class="publication-link">Makaleyi incele ↗</span></a>').join('')+'</div><div class="archbrick-links"><a href="https://archbrick.com.tr/" target="_blank" rel="noopener">ArchBrick resmî sitesi ↗</a><a href="https://www.instagram.com/archbrickdesign/" target="_blank" rel="noopener">Instagram ↗</a><a href="https://kurumsaliletisim.ankara.edu.tr/2026/08/14/ankara-universitesinden-yigma-yapilarin-deprem-dayanimina-yenilikci-cozum/" target="_blank" rel="noopener">Üniversite · Buluş ve lisanslama ↗</a></div><p class="archbrick-note">Kapak, gerçek prototip fotoğrafları referans alınarak yapay zekâ ile hazırlanmış temsili stüdyo görselidir. Galerideki üretim ve deney fotoğrafları ArchBrick kaynaklarından sunulmuştur. Patent başvurusu hak sahipliği Ankara Üniversitesine, buluş sahipliği Dr. Alper Çelik’e aittir.</p>' : '';
 
   /* next */
-  const st = projCtx === 's', STUDIO_SET = ['ABR','AUL','PCE','TOR','BDP','DYF','WA'];
-  const list = (st ? STUDIO_SET.map(c=>PROJECTS[P(c)]) : PROJECTS.filter(q=>!q.studio)).filter(q=>q && !q.hidden), nx = list[(list.indexOf(p) + 1) % list.length] || p;
+  const st = projCtx === 's';
+  const list = (st ? studioWorks() : PROJECTS.filter(q=>!q.studio)).filter(q=>q && !q.hidden), nx = list[(list.indexOf(p) + 1) % list.length] || p;
   $('pd-next').setAttribute('href', '#'+projCtx+'-'+nx.code);
   $('px-ctx').textContent = st ? 'Stüdyo' : 'Mimarlık';
   $('px-back').setAttribute('href', st ? '#studio' : '#architecture'); $('px-back').textContent = st ? '‹ Stüdyo' : '‹ Tüm projeler';
@@ -2330,15 +2389,15 @@ const pMat = new THREE.ShaderMaterial({
       float glow = 0.0;
       if(uWa > 0.0){ shape += bcaLife(aSA, aDA, uKa, uMotion) * uWa; glow += bcaGlow * uWa; }
       if(uWb > 0.0){ shape += bcaLife(aSB, aDB, uKb, uMotion) * uWb; glow += bcaGlow * uWb; }
-      /* ~30% of points form a drifting cloud that hugs the form */
+      /* Leave a thin drifting veil around the anatomical detail. */
       float r1=particleHash(aRand+vec3(1.3,2.7,3.1));
       float r2=particleHash(aRand+vec3(8.1,4.3,2.6));
       float r3=particleHash(aRand+vec3(5.9,7.2,9.4));
-      float amb = step(0.84,r3);
+      float amb = step(0.938,r3);
       vec3 drift = vec3(sin(uTime*0.23 + aSeed*40.0), cos(uTime*0.19 + aSeed*23.0), sin(uTime*0.17 + aSeed*11.0));
       shape += amb * (aRand*(.8+2.2*r2)+drift*.8);
-      shape += aRand * uMorph * 0.9;
-      shape += vec3(sin(uTime*.5+aSeed*6.28), cos(uTime*.4+aSeed*9.0), sin(uTime*.3+aSeed*3.0)) * 0.025;
+      shape += aRand * uMorph * 0.55;
+      shape += vec3(sin(uTime*.5+aSeed*6.28), cos(uTime*.4+aSeed*9.0), sin(uTime*.3+aSeed*3.0)) * 0.008;
       float c = cos(uRot), s = sin(uRot);
       shape.xz = mat2(c,-s,s,c) * shape.xz;
       shape = shape*uScale + uPos;
@@ -2367,12 +2426,13 @@ const pMat = new THREE.ShaderMaterial({
       wp.z += f*0.4;
       vec4 mv = viewMatrix * wp;
       gl_Position = projectionMatrix * mv;
-      gl_PointSize = mix(2.6, (0.9 + aSeed*1.3) * mix(1.0, 0.7, amb), k) * uPix * (14.0 / -mv.z);
+      float feature=clamp(aDA.x*uWa+aDB.x*uWb,0.,1.);
+      gl_PointSize = mix(2.6, (0.88 + feature*.85 + aSeed*.47) * mix(1.0, 0.7, amb), k) * uPix * (14.0 / -mv.z);
       /* the form keeps the colours of the image it came from: a touch more saturated and deepened so it reads on the light ground */
       float lum = dot(aCol, vec3(0.299,0.587,0.114));
       vec3 rich = clamp(mix(vec3(lum), aCol, 1.45), 0.0, 1.0) * (lum > 0.7 ? 0.72 : 0.9);
       vCol = mix(aCol, rich, smoothstep(0.35, 0.95, k));
-      vA = smoothstep(0.03, 0.3, uProg) * mix(0.95, (0.45 + 0.5*aSeed) * mix(1.0, 0.6, amb), k) + f*0.3;
+      vA = smoothstep(0.03, 0.3, uProg) * mix(0.95, (0.36 + 0.41*feature + 0.22*aSeed) * mix(1.0, 0.6, amb), k) + f*0.3;
       /* Wisps fade below the stage, keeping body copy clear. */
       float spill=smoothstep(-uHalfH-1.8,-uHalfH+.2,p.y);
       vA*=spill*mix(1.0,.38,amb)*mix(1.0,clamp(.45+.55*glow,.3,1.6),k*(1.0-amb));
@@ -2546,7 +2606,7 @@ requestAnimationFrame(frame);
 /* Reference-led, actual XYZ model previews. A single renderer is reused across cards. */
 (function hologram(){
   document.documentElement.dataset.holoController=window.BCAHolograms?'ready':'library-missing';
-  if(reduce || touchDevice || !window.BCAHolograms) return;
+  if(reduce || !window.BCAHolograms || !window.WebGLRenderingContext) return;
   const lib=window.BCAHolograms,T=window.THREE;
   const scene=new T.Scene(),depthScene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.05,100);
   camera.position.set(4.2,2.7,5.6);camera.lookAt(0,0,0);
@@ -2554,10 +2614,14 @@ requestAnimationFrame(frame);
   const key=new T.DirectionalLight(0xb8f5ff,1.7);key.position.set(3,6,5);scene.add(key);
   const rim=new T.DirectionalLight(0x057eac,1.4);rim.position.set(-4,2,-4);scene.add(rim);
   const stage=new T.Group();scene.add(stage);
-  const ringGeo=new T.BufferGeometry().setFromPoints(Array.from({length:129},(_,i)=>new T.Vector3(1.7*Math.cos(i*Math.PI/64),-1.84,1.7*Math.sin(i*Math.PI/64))));
-  const ring=new T.Line(ringGeo,new T.LineBasicMaterial({color:0x1e778e,transparent:true,opacity:.5}));// Ground ring is intentionally omitted: all visible hologram elements are particles.
   let active=null,raf=0,renderer=null;
-  function stop(){cancelAnimationFrame(raf);if(!active)return;active.thumb.classList.remove('holo-on');renderer.domElement.remove();stage.remove(active.model);depthScene.remove(active.depth);active=null;}
+  const observer=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(!entry.isIntersecting && entry.target===active?.thumb)stop();
+  });
+  function stop(){cancelAnimationFrame(raf);if(!active)return;
+    observer.unobserve(active.thumb);
+    active.card.parentElement?.querySelector('.arch-model-toggle')?.setAttribute('aria-pressed','false');
+    active.thumb.classList.remove('holo-on');renderer.domElement.remove();stage.remove(active.model);depthScene.remove(active.depth);active=null;}
   function frame(now){
     if(!active)return;
     const t=(now-active.start)/1000;
@@ -2565,12 +2629,20 @@ requestAnimationFrame(frame);
     if(active.target===0&&active.opacity<.015){stop();return;}
     renderer.domElement.style.opacity=active.opacity;
     // Full orbit exposes side and rear faces. Mouse provides an additional inspection angle.
-    active.model.rotation.y=t*.40+active.mx*1.1;
-    active.model.rotation.x=active.my*.28;
+    const ease=1-Math.exp(-Math.min(.1,t-(active.lastT||0))*7);
+    active.lastT=t;
+    active.yaw+=(active.mx*.95-active.yaw)*ease;
+    active.tilt+=(active.my*.32-active.tilt)*ease;
+    active.model.rotation.y=t*.19+active.yaw;
+    active.model.rotation.x=active.tilt;
     active.model.material.uniforms.uTime.value=t;
-    active.model.material.uniforms.uReveal.value=Math.min(1,t*.6);
+    active.model.material.uniforms.uReveal.value=Math.min(1,t*1.28);
     active.model.material.uniforms.uPointScale.value=renderer.getPixelRatio();
-    active.depth.rotation.copy(active.model.rotation);renderer.autoClear=false;renderer.clear();if(t>1.6)renderer.render(depthScene,camera);renderer.render(scene,camera);raf=requestAnimationFrame(frame);
+    active.depth.rotation.copy(active.model.rotation);renderer.autoClear=false;renderer.clear();if(t>.69){
+      active.depth.userData.settle(Math.min(1,(t-.69)*3.5));
+      renderer.render(depthScene,camera);
+    }
+    renderer.render(scene,camera);raf=requestAnimationFrame(frame);
   }
   function enter(card){
     if(document.querySelector('.arch-panel.is-animating'))return;
@@ -2578,16 +2650,33 @@ requestAnimationFrame(frame);
     stop();const code=card.getAttribute('href').split('-').pop(),m=lib.particles(code);if(!m)return;
     const thumb=card.querySelector('.thumb');if(!thumb)return;
     try{renderer=lib.getRenderer();}catch(e){return;}
-    renderer.setSize(thumb.clientWidth,thumb.clientHeight,false);camera.aspect=thumb.clientWidth/thumb.clientHeight;camera.updateProjectionMatrix();
+    renderer.setSize(thumb.clientWidth,thumb.clientHeight,false);
+    camera.aspect=thumb.clientWidth/thumb.clientHeight;
+    const [w,h,d]=m.userData.extent, span=Math.max(w,h,d);
+    const diagonal=Math.hypot(w,d)/span;
+    camera.zoom=Math.min(1.38,1.16*camera.aspect/diagonal,1.18/(h/span+.41*diagonal));
+    camera.updateProjectionMatrix();
+    observer.observe(thumb);
     renderer.domElement.dataset.model=code;renderer.domElement.dataset.geometry='xyz-surface-particles';renderer.domElement.style.opacity='0';
     thumb.appendChild(renderer.domElement);thumb.classList.add('holo-on');stage.add(m);
     const depth=lib.depthModel(code);depthScene.add(depth);
-    active={card,thumb,model:m,depth,start:performance.now(),mx:0,my:0,opacity:0,target:1};raf=requestAnimationFrame(frame);
+    active={card,thumb,model:m,depth,start:performance.now(),mx:0,my:0,yaw:0,tilt:0,opacity:0,target:1};raf=requestAnimationFrame(frame);
+  }
+  if(touchDevice){
+    document.documentElement.dataset.touchModels='on';
+    $('arch-flow').addEventListener('click',e=>{
+      const button=e.target.closest('.arch-model-toggle');
+      if(!button)return;
+      const card=button.parentElement.querySelector('.arch-trigger');
+      if(active?.card===card){stop();return;}
+      enter(card);
+      if(active?.card===card)button.setAttribute('aria-pressed','true');
+    });
   }
   document.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;const c=e.target.closest('a.card');if(c)enter(c);});
-  document.addEventListener('pointerout',e=>{const c=e.target.closest('a.card');if(c&&active?.card===c&&!c.contains(e.relatedTarget))active.target=0;});
-  document.addEventListener('pointermove',e=>{if(!active)return;const r=active.thumb.getBoundingClientRect();active.mx=(e.clientX-r.left)/r.width-.5;active.my=(e.clientY-r.top)/r.height-.5;});
-  document.addEventListener('focusin',e=>{const c=e.target.closest('a.card');if(c)enter(c);});
+  document.addEventListener('pointerout',e=>{if(e.pointerType!=='mouse')return;const c=e.target.closest('a.card');if(c&&active?.card===c&&!c.contains(e.relatedTarget))active.target=0;});
+  document.addEventListener('pointermove',e=>{if(!active||e.pointerType!=='mouse')return;const r=active.thumb.getBoundingClientRect();active.mx=Math.max(-.5,Math.min(.5,(e.clientX-r.left)/r.width-.5));active.my=Math.max(-.5,Math.min(.5,(e.clientY-r.top)/r.height-.5));});
+  document.addEventListener('focusin',e=>{const c=e.target.closest('a.card');if(!touchDevice&&c)enter(c);});
   document.addEventListener('focusout',e=>{if(active?.card===e.target.closest('a.card'))active.target=0;});
   document.addEventListener('bca-architecture-change',stop);
   window.BCAHoloPreview={take(card){
@@ -2601,7 +2690,7 @@ requestAnimationFrame(frame);
 })();
 </script>
 
-<script src="studio-particles.js?v=20261102-tr"></script>
+<script src="studio-particles.js?v=studio-2"></script>
 <script src="contact.js?v=20261111-1"></script>
 <script>window.BCA_I18N && BCA_I18N.start();</script>
 <script src="editor-assets.js?v=20261105-1"></script>

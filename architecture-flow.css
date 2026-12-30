@@ -145,3 +145,88 @@
 .arch-float{transition:opacity .35s ease,transform .5s cubic-bezier(.22,1,.36,1),background .35s,color .35s,box-shadow .35s}
 @media(max-width:760px){.arch-float{bottom:calc(20px + env(safe-area-inset-bottom,0px));min-height:46px;padding:0 20px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){.arch-float{transition:opacity .2s}}
+
+/* A photographic index and a larger, descriptive list share the same detail panels. */
+#v-architecture>.wrap,#v-architecture>.topbar .wrap{max-width:1540px;padding-inline:clamp(24px,4.7vw,84px)}
+#v-architecture .page-head{display:flex;align-items:baseline;gap:3vw;justify-content:space-between;padding-block:clamp(46px,6vw,86px) 32px}
+#v-architecture .page-head h1{font-size:clamp(62px,7.6vw,112px);line-height:1.05;letter-spacing:-.049em;margin:0}
+#v-architecture .page-head p{font-size:clamp(16px,1.4vw,20px);margin:0;text-align:right;text-wrap:balance}
+#v-architecture .toolbar{gap:12px 28px;margin:12px 0 28px;border-bottom:1px solid var(--line)}
+#filters{gap:clamp(15px,1.6vw,29px)}
+#filters button{padding:0;min-height:54px;background:none;border:0;border-radius:0;color:var(--muted);letter-spacing:0;font-size:16px;position:relative;white-space:nowrap}
+#filters button:hover,#filters button[aria-pressed=true]{color:var(--fg);transform:none}
+#filters button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:currentColor}
+.arch-tools,#arch-layout,.arch-search{display:flex;align-items:center}
+.arch-tools{gap:18px;justify-content:space-between;flex:1;max-width:420px}
+.arch-search{gap:9px;min-width:154px;flex:1;color:var(--muted)}
+.arch-search svg{width:19px;height:19px;flex:none}
+.arch-search:focus-within{color:white}
+#arch-search{border:0;background:none;padding:0;width:100%;height:42px;min-width:0;color:var(--fg);font:400 15px var(--f)}
+#arch-search::placeholder{color:#a1a1a6}
+#arch-layout{margin-right:-9px}
+#arch-layout button{background:none;border:0;display:grid;place-items:center;color:#88898f;width:38px;height:44px;cursor:pointer}
+#arch-layout button:is(:hover,[aria-pressed=true]){color:white}
+#arch-layout svg{width:19px;height:19px}
+#arch-empty{width:100%;padding-block:30px 64px}
+#arch-empty button{padding:8px;background:none;color:inherit;border:0;cursor:pointer;text-decoration:underline;font:inherit}
+.arch-flow[data-layout=grid]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:42px clamp(20px,2vw,34px)}
+.arch-flow[data-layout=grid] .arch-entry{min-width:0;border:0}
+.arch-flow[data-layout=grid] .arch-entry.is-open{grid-column:1/-1}
+.arch-flow[data-layout=grid] .arch-trigger{grid-template-columns:1fr 26px;gap:14px;padding:0;align-items:start}
+.arch-flow[data-layout=grid] .thumb{grid-column:1/-1;grid-row:1;aspect-ratio:1.56;border-radius:8px}
+.arch-flow[data-layout=grid] .meta{gap:5px}
+.arch-flow[data-layout=grid] .meta h2{font-size:clamp(22px,1.94vw,32px);font-weight:400;letter-spacing:-.03em}
+.arch-flow[data-layout=grid] .arch-index,.arch-flow[data-layout=grid] .meta:has(.arch-location) .kind{display:none}
+.arch-flow[data-layout=grid] .kind,.arch-flow[data-layout=grid] .arch-location{font-size:15px;letter-spacing:0;text-transform:none;font-weight:400}
+.arch-flow[data-layout=grid] .arch-toggle-icon{grid-column:2;grid-row:2;border:0;margin:2px 0 0;height:24px;width:24px;line-height:1;font-weight:300;border-radius:0}
+.arch-flow[data-layout=grid] .arch-trigger:is(:hover,:focus-visible) .arch-toggle-icon{background:none;color:#9cddee;transform:rotate(90deg)}
+@media(min-width:761px){
+ .arch-flow[data-layout=grid] .arch-entry:has(+.is-open:nth-child(even)){grid-column:1/-1}
+ .arch-flow[data-layout=grid] .arch-entry:has(+.is-open:nth-child(even)) .thumb{aspect-ratio:3.2}
+}
+@media(max-width:1270px){
+ #v-architecture .toolbar{flex-direction:column-reverse;align-items:stretch;gap:0}
+ .arch-tools{max-width:none;border-bottom:1px solid var(--line);padding-bottom:6px}
+ #filters{gap:20px}
+}
+@media(max-width:900px){
+ #filters{gap:0 19px}
+ #filters button{font-size:15px;min-height:40px}
+ #v-architecture .page-head{display:block}
+ #v-architecture .page-head p{text-align:left;margin-top:12px}
+}
+@media(max-width:760px){
+ #v-architecture>.wrap,#v-architecture>.topbar .wrap{padding-inline:5vw}
+ #v-architecture .page-head{padding-block:36px 16px}
+ #v-architecture .page-head h1{font-size:clamp(47px,13.7vw,78px)}
+ #v-architecture .toolbar{margin-top:6px;margin-bottom:22px}
+ .arch-tools{gap:10px}
+ #arch-count{letter-spacing:.03em;font-size:10px}
+ #arch-search{font-size:16px}
+ .arch-search{min-width:115px}
+ #arch-layout button{width:32px}
+ #filters{gap:0 16px;padding:5px 0}
+ #filters button{font-size:14px;min-height:36px}
+ #filters button[aria-pressed=true]::after{bottom:1px}
+ .arch-flow[data-layout=grid]{grid-template-columns:minmax(0,1fr);gap:32px}
+ .arch-flow[data-layout=grid] .thumb{aspect-ratio:1.4}
+ .arch-flow[data-layout=grid] .arch-trigger{gap:10px}
+ .arch-flow[data-layout=list] .arch-trigger{grid-template-columns:24% 1fr 24px;gap:14px;padding:18px 0}
+ .arch-flow[data-layout=list] .thumb{grid-column:1;grid-row:1;aspect-ratio:1.1!important}
+ .arch-flow[data-layout=list] .meta{gap:4px}
+ .arch-flow[data-layout=list] .meta h2{font-size:19px;font-weight:400}
+ .arch-flow[data-layout=list] .arch-toggle-icon{grid-column:3;width:22px;height:22px;border:none}
+ .arch-flow[data-layout=list] .kind{display:none}
+ .arch-flow[data-layout=list] .arch-location{font-size:13px}
+}
+
+.arch-model-toggle{display:none}
+:root[data-touch-models=on] .arch-flow[data-layout=grid] .arch-entry:not(.is-open)>.arch-model-toggle{display:grid;place-items:center;position:absolute;right:10px;top:10px;width:42px;height:42px;background:rgba(12,14,17,.66);border:1px solid #ffffff40;border-radius:50%;color:white;z-index:3}
+:root[data-touch-models=on] .arch-flow[data-layout=grid] .arch-entry>.arch-model-toggle[aria-pressed=true]{background:#e3faff;color:#0f2936}
+#arch-panel-TOR .px-hero{aspect-ratio:1.38;min-height:0}
+#arch-panel-TOR .px-hero #px-hero-img{object-fit:contain;width:100%;height:100%;max-width:none;right:0}
+@media(max-width:760px){
+ #v-project[data-project="TOR"] .px-hero{aspect-ratio:auto;padding-top:0}
+ #v-project[data-project="TOR"] .px-hero #px-hero-img{position:relative;aspect-ratio:3577/4032;height:auto}
+ #v-project[data-project="TOR"] .px-hero .px-shade{display:none}
+}

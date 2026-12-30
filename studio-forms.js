@@ -73,6 +73,12 @@
     }else if(s<.60){                                                 // submarginal lunules between veins
       const i=Math.floor(r()*(w.veins.length-1)),a=w.veins[i],b=w.veins[i+1],p=r()*TAU,rr=Math.sqrt(r());
       th=(a+b)/2+(b-a)*.26*Math.cos(p)*rr;u=w.spotU+.045*Math.sin(p)*rr;f=rr>.85?.85:.42;
+    }else if(s<.71){
+      // Secondary veins branch from the main radial veins towards the scalloped rim.
+      const i=Math.floor(r()*(w.veins.length-1)),a=w.veins[i],b=w.veins[i+1];
+      const v=r(),k=Math.floor(r()*3);
+      th=a+(b-a)*v;u=.56+.115*k+.036*Math.sin(v*PI)+.023*v;
+      f=.45+.18*Math.sin(v*PI);
     }else{                                                          // membrane: denser toward the margin, like an x-ray
       u=r()<.55?1-Math.pow(r(),2.2)*.75:Math.sqrt(r());f=.12+.18*u*u;
     }
@@ -92,7 +98,7 @@
     const w=W*Math.pow(Math.max(0,s),.55)*Math.pow(Math.max(0,1-Math.pow(s,5)),.5)*1.08;
     const cup=(.18+.22*k)*v*v*w;
     const ruff=(.09-.04*k)*Math.sin(v*7.3+s*11+petal*1.7+layer)*Math.pow(s,2.6)+.03*Math.sin(v*23+layer*3)*Math.pow(s,4);
-    const n=cup+ruff,nr=-Math.sin(e),ny=Math.cos(e);                // petal normal in the radial plane
+    const n=cup+ruff+.014*Math.cos(31*v+2*s)*Math.sin(s*PI),nr=-Math.sin(e),ny=Math.cos(e);                // petal normal in the radial plane
     const R=rho+nr*n,Y=.18+h+ny*n,ca=Math.cos(a),sa=Math.sin(a);
     return [ca*R-sa*v*w,Y,sa*R+ca*v*w];
   }
@@ -112,7 +118,7 @@
     let s=r(),v=r()*2-1,f;
     const m=r();
     if(m<.22){v=r()<.5?-1:1;s=Math.min(s,.985);f=.9-.35*layer/(LAYERS-1);}               // outline
-    else if(m<.50){v=(Math.floor(r()*9)/8)*2-1;v*=.92;s=Math.pow(s,.8);f=.55-.25*layer/(LAYERS-1);}   // veins fanning along the petal
+    else if(m<.50){v=(Math.floor(r()*13)/6)-1;s=Math.pow(r(),.78);v*=.85+.10*s;f=.62-.27*layer/(LAYERS-1);}   // veins fanning along the petal
     else{s=Math.sqrt(s);f=(.08+.2*Math.pow(Math.abs(v),3)+.12*s*s)*(1-.5*layer/(LAYERS-1));}
     const p=petalPoint(layer,petal,count,s,v,jit);
     o(p[0],p[1],p[2],f,1,layer/(LAYERS-1),s);
@@ -133,6 +139,11 @@
   }
   function cosmos(r,o){
     const q=r();
+    if(q<.015){
+      // Inclined clusters moving on the same orbits as the disk.
+      const i=Math.floor(r()*5),rr=.7+i*.54,offset=r()*TAU,rad=(.025+.014*i)*Math.sqrt(r());
+      o(rad*Math.cos(offset),rad*Math.sin(offset),0,.95,1,i*2.4+gauss(r)*.015,rr);return;
+    }
     if(q<.04){const g=Math.abs(gauss(r))*.22,a=r()*TAU,b=Math.acos(2*r()-1);o(g*Math.sin(b)*Math.cos(a),g*Math.cos(b)*.6,g*Math.sin(b)*Math.sin(a),.95,0,0,0);return;}
     if(q<.32){                                                      // ringed disk, Keplerian
       const ring=r()<.75,rr=ring?.3+Math.pow(Math.floor(r()*44)/43,1.25)*3.1:.3+Math.pow(r(),1.4)*3.1;
@@ -156,8 +167,8 @@
   function blackhole(r,o){
     const q=r();
     if(q<.40){                                                      // thin disk, denser and brighter inward
-      const ring=r()<.18;let rr;
-      if(ring)rr=1.18+Math.pow(Math.floor(r()*22)/21,1.7)*2.4;
+      const ring=r()<.26;let rr;
+      if(ring)rr=1.18+Math.pow(Math.floor(r()*34)/33,1.7)*2.4;
       else rr=1.18+2.4*Math.pow(r(),2.1);
       const a=r()*TAU,f=(ring?.42:.18)+.5*Math.exp(-(rr-1.18)*2.2);
       o(gauss(r)*.01,gauss(r)*.012*rr,0,Math.min(1,f),1,a,rr);return;
@@ -179,7 +190,12 @@
   /* ---------------- jellyfish: bell, radial canals, gonads, oral arms, marginal tentacles ---------------- */
   function jellyfish(r,o){
     const q=r();
-    if(q<.30){                                                      // bell: a wide, slightly flattened lens
+    if(q<.048){
+      // Four curved sub-bell organs and their radial canals.
+      const arc=.42+5.44*r(),k=Math.floor(r()*4),x=.38+.14*Math.cos(arc),y=.12*Math.sin(arc);
+      o(1,0,0,.93,1,k*PI*.5+Math.atan2(y,x),Math.hypot(x,y));return;
+    }
+    if(q<.34){                                                      // bell: a wide, slightly flattened lens
       let a=r()*TAU,s,inset=0,f;const m=r();
       if(m<.38){s=Math.sqrt(r());f=.11;}                            // translucent exumbrella
       else if(m<.46){s=(Math.floor(r()*5)+1)/6+gauss(r)*.006;f=.32;} // faint growth bands
@@ -189,7 +205,7 @@
       else{s=Math.sqrt(r());inset=1;f=.13;}                         // subumbrella, seen through the bell
       o(inset,r(),0,f,1,a,Math.min(1,Math.max(0,s)));return;
     }
-    if(q<.42){const k=Math.floor(r()*13);o(Math.sin(k*7.31),Math.cos(k*3.7),0,.55,2,k/13*TAU+.3,Math.pow(r(),.75));return;}  // thin marginal tentacles
+    if(q<.42){const k=Math.floor(r()*24);o(Math.sin(k*7.31),Math.cos(k*3.7),0,.58,2,k/24*TAU+.3,Math.pow(r(),.75));return;}  // thin marginal tentacles
     // oral arms: four long, pleated curtains with lobed, frilled hems, spiralling down from the centre
     const arm=Math.floor(r()*4),layer=Math.floor(r()*2),s=Math.pow(r(),.9);let v=r()*2-1,f=.14;
     const e=r();
@@ -203,6 +219,12 @@
   function bouquet(r,o){
     let u=r()*BQ_SUM,id=0;while(id<4&&u>BQ_W[id]){u-=BQ_W[id];id++;}
     const q=r();
+    if(q<.082){
+      // Tapered leaves, sampled on either side of their midrib.
+      const t=r(),side=id%2===0?1:-1,w=Math.sin(PI*t)**.76,v=r()<.3?0:2*r()-1;
+      o(side*t*(.84+.1*id),.95*t+.33*w+.10*v*v*w,.22*v*w,Math.abs(v)<.08?.88:.27,3,id,.42+.06*id);
+      return;
+    }
     if(q<.17){o(gauss(r)*.012,0,gauss(r)*.012,r()<.15?.7:.42,3,id,r());return;}   // stem
     if(q<.30){                                                      // stamens: filaments with glowing anthers
       const k=Math.floor(r()*90),a=k*2.39996+id,rad=.06+.30*Math.sqrt(k/90),hgt=.16+.22*(1-k/90)+.05*Math.sin(k*1.7);
@@ -228,7 +250,7 @@
 
   const names=['Kelebek','Çiçek','Uzay','Kara delik','Denizanası','Çiçekler'];
   const samplers=[butterfly,flower,cosmos,blackhole,jellyfish,bouquet];
-  const DUST=[.08,.08,.07,.06,.08,.07],DUSTR=[.55,.5,.8,.7,.6,.7];
+  const DUST=[.035,.036,.035,.028,.03,.03],DUSTR=[.55,.5,.8,.7,.6,.7];
   function make(index,count){
     const r=random(4103+index*7919),positions=new Float32Array(count*3),details=new Float32Array(count*4);
     let i=0;
@@ -297,7 +319,7 @@
     }else if(kind<2.5){
       /* cosmos: Keplerian disk, slowly twisting three-fold sheets, drifting chart planes */
       if(part<.5){p*=1.+.07*sin(t*1.6+seedv.x*3.);}
-      else if(part<1.5){float r=d.w,a=d.z+t*.42*pow(r+.15,-1.5);p=vec3(r*cos(a),p.y,r*sin(a));}
+      else if(part<1.5){float r=d.w,a=d.z+t*.42*pow(r+.15,-1.5);p=vec3((r+p.x)*cos(a),p.y,(r+p.x)*sin(a));}
       else if(part<2.5){
         float k=p.x,r=d.w,a=d.z+t*(.04+.035*k);
         float amp=(k<.5?.24:-.21)*(1.+.12*sin(t*.33+k*2.1));

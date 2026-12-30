@@ -20,7 +20,7 @@
   }
   function box(g,x,y,z,w,h,d,mat=surface) {const m=mesh(g,new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);return m;}
   function line(g,pts,mat=edge,closed=false) {const l=new (closed?T.LineLoop:T.Line)(new T.BufferGeometry().setFromPoints(pts.map(p=>Array.isArray(p)?V(...p):p)),mat);g.add(l);return l;}
-  function beam(g,a,b,r=.018,mat=bright) {a=V(...a);b=V(...b);const m=mesh(g,new T.CylinderGeometry(r,r,a.distanceTo(b),5),mat,false);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),b.sub(a).normalize());return m;}
+  function beam(g,a,b,r=.018,mat=bright) {if(r<=.016)line(g,[a,b],fine);a=V(...a);b=V(...b);const m=mesh(g,new T.CylinderGeometry(r,r,a.distanceTo(b),5),mat,false);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),b.sub(a).normalize());return m;}
   function cylinder(g,x,y,z,r,h,mat=surface,segments=48) {const m=mesh(g,new T.CylinderGeometry(r,r,h,segments),mat);m.position.set(x,y,z);return m;}
   function panel(g,pts,thick=.05) {const s=new T.Shape();pts.forEach((p,i)=>i?s.lineTo(...p):s.moveTo(...p));s.closePath();return mesh(g,new T.ExtrudeGeometry(s,{depth:thick,bevelEnabled:false,curveSegments:24}));}
   function gridSurface(g,fn,nu=32,nv=16,mat=surface) {
@@ -34,6 +34,33 @@
   function ellipse(g,a,b,y,mat=edge) {line(g,Array.from({length:128},(_,i)=>[a*Math.cos(i*TAU/128),y,b*Math.sin(i*TAU/128)]),mat,true);}
   function rectRing(g,w,d,y) {line(g,[[-w/2,y,-d/2],[w/2,y,-d/2],[w/2,y,d/2],[-w/2,y,d/2]],edge,true);}
   const makers={};
+  // Torii Gate, proportions from the elevation and the side-post option on sheets 3–4.
+  makers.TOR=function(g){
+    for(const x of [-11.2,11.2]){
+      cylinder(g,x,12.15,0,1.2,24.3);
+      for(const z of [-11.4,11.4]){
+        cylinder(g,x,5.5,z,.85,11);
+        box(g,x,11.25,z,2,.5,2);
+        const cap=mesh(g,new T.CylinderGeometry(0,2.12,.4,4));
+        cap.rotation.y=Math.PI/4;
+        cap.position.set(x,11.7,z);
+      }
+      for(const y of [3.9,7.9]) box(g,x,y,0,.4,1,26);
+      for(const side of [-1,1])box(g,x+side*1.35,21.55,0,1.5,.27,.7,bright);
+    }
+    box(g,0,20.75,0,37.2,1.5,.7);
+    box(g,0,22.9,0,1.7,2.8,.5);
+    const lintel=new T.Shape();
+    lintel.moveTo(-22.125,28.2);
+    lintel.quadraticCurveTo(-17,27.1,-12,27.1);
+    lintel.lineTo(12,27.1);
+    lintel.quadraticCurveTo(17,27.1,22.125,28.2);
+    lintel.lineTo(21.1,25.5);
+    lintel.lineTo(-21.1,25.5);
+    lintel.closePath();
+    mesh(g,new T.ExtrudeGeometry(lintel,{depth:2.6,bevelEnabled:false})).position.z=-1.3;
+    panel(g,[[-20.9,25.5],[20.9,25.5],[20.3,24.3],[-20.3,24.3]],2.25).position.z=-1.125;
+  };
 
   makers.AUL=function(g){
     // Ankara University laboratory rig: the supplied overall, reverse and detail
@@ -262,6 +289,21 @@
     box(g,0,.04,0,2.15,.035,1.3,glass);rectRing(g,2.1,1.26,.065);line(g,[[0,.066,-.63],[0,.066,.63]],edge);ellipse(g,.20,.20,.07);
     // Roof annulus with true central opening and an asymmetric wind-shaped Al-Jazira edge.
     gridSurface(g,(u,v)=>{const t=u*TAU,r=.53+v*.48,p=superPoint(t,a,b,n),wave=tas?0:.07*Math.sin(t*3+.8);return [p[0]*r,1.02+.12*Math.sin(v*Math.PI)+wave,p[1]*r];},128,10);
+    // Inner fascia and radial seams follow the curved roof instead of closing the bowl.
+    const roofAt=(t,v)=>{
+      const r=.53+v*.48,[x,z]=superPoint(t,a,b,n);
+      return [x*r,1.025+.12*Math.sin(v*Math.PI)+(tas?0:.07*Math.sin(t*3+.8)),z*r];
+    };
+    for(let i=0;i<56;i++){
+      const t=i/56*TAU;
+      line(g,Array.from({length:17},(_,j)=>roofAt(t,j/16)),fine);
+      const [x,y,z]=roofAt(t,0);
+      line(g,[[x,y,z],[x,y-.044,z]],edge);
+    }
+    line(g,Array.from({length:168},(_,i)=>{const [x,y,z]=roofAt(i/168*TAU,0);return [x,y-.044,z];}),edge,true);
+    for(const sign of [-1,1]){
+      line(g,[[sign*1.05,.068,-.35],[sign*.76,.068,-.35],[sign*.76,.068,.35],[sign*1.05,.068,.35]],edge);
+    }
     if(tas){
       // Pointed portals repeat around the full perimeter, including the back elevation.
       const count=56;
@@ -296,6 +338,11 @@
       gridSurface(g,(u,v)=>roof(u,v),28,40);
       gridSurface(g,(u,v)=>roof(u,v,-.05),20,28);
       gridSurface(g,(v,k)=>roof(1,v,-.05*k),40,1);                    // eave edge thickness
+      for(let j=0;j<=18;j++){
+        const v=j/18;
+        line(g,Array.from({length:27},(_,i)=>roof(i/26,v,.006)),j%3===0?edge:fine);
+      }
+      line(g,Array.from({length:81},(_,i)=>roof(1,i/80)),edge);
       // oval auditorium under each wing
       const hall=cylinder(g,side*1.25,.42,0,.62,.72,glass,64);hall.scale.z=1.45;
       ellipse(g,.62,.62*1.45,.78);
@@ -333,6 +380,16 @@
     // Eleven-storey block on a podium: a tower of framed bay windows on the right, a wing on the left whose
     // glazed terraces step back as it rises, and a cantilevered glazed band bridging both near the top.
     const fh=.29,n=11;
+    // Recessed glazing, corner posts and guard rails behind the projecting frames.
+    for(let i=0;i<n;i++){
+      const y=i*fh;
+      box(g,.72,y+.145,-.02,1.36,.255,1.53,glass);
+      for(let j=0;j<4;j++){
+        const x=.16+j*.37;
+        line(g,[[x,y+.02,.976],[x,y+.265,.976]],fine);
+        line(g,[[x-.15,y+.1,.976],[x+.15,y+.1,.976]],fine);
+      }
+    }
     box(g,0,-.16,0,3.1,.32,2.1);                                     // podium / garage plinth
     for(let i=0;i<=n;i++){
       const y=i*fh;
@@ -393,6 +450,13 @@
     const outline=[];for(let i=0;i<pts.length;i++){const dir=curve.getTangent(i/100);outline.push([pts[i].x+dir.z*.25,pts[i].z-dir.x*.25]);}
     for(let i=pts.length-1;i>=0;i--){const dir=curve.getTangent(i/100);outline.push([pts[i].x-dir.z*.25,pts[i].z+dir.x*.25]);}
     const counter=panel(g,outline,.75);counter.rotation.x=Math.PI/2;counter.position.y=.87;
+    for(const h of [.135,.78,.87])line(g,outline.map(([x,z])=>[x,h,z]),h===.78?fine:edge,true);
+    for(let j=0;j<outline.length;j+=3){const [x,z]=outline[j];line(g,[[x,.135,z],[x,.78,z]],fine);}
+    for(let j=1;j<16;j++){
+      const arc=[];
+      for(let i=0;i<64;i++){const t=.2+i/63*Math.PI*1.45;arc.push([2.25*Math.cos(t),.1+j/16*(2.05+.08*Math.sin(t*4)),1.8*Math.sin(t)]);}
+      line(g,arc,fine);
+    }
     line(g,pts,edge);const plinth=cylinder(g,0,.04,0,2.25,.08);plinth.scale.z=.82;
     for(const [x,z] of [[-1.25,1.0],[-.35,1.25],[.65,1.2],[1.55,.75]]){
       box(g,x,.25,z,.4,.4,.4,glass);for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2===0)box(g,x-.15+i*.1,.455,z-.15+j*.1,.1,.008,.1,bright);
@@ -424,7 +488,7 @@
       for(let i=0;i<28;i++){const a=i/28*Math.PI*2,r=.57+.03*Math.sin(i*2.3);beam(g,[x+r*Math.cos(a),.12,z+r*Math.sin(a)],[x+r*Math.cos(a),2.0,z+r*Math.sin(a)],.006);}
     }
     const rug=cylinder(g,0,.07,.25,1.05,.03);rug.scale.z=.55;
-    for(const [y,r,x] of [[2.25,.62,-.35],[2.1,.45,.45],[2.35,.35,.1]]){const ring=mesh(g,new T.TorusGeometry(r,.014,6,48),bright,false);ring.rotation.x=Math.PI/2;ring.position.set(x,y,.1);}
+    for(const [y,r,x] of [[2.25,.62,-.35],[2.1,.45,.45],[2.35,.35,.1]]){const ring=mesh(g,new T.TorusGeometry(r,.014,6,48),bright,false);ring.rotation.x=Math.PI/2;ring.position.set(x,y,.1);const rim=new T.Group();rim.position.z=.1;rim.position.x=x;g.add(rim);ellipse(rim,r,r,y);}
     for(const [x,z,w] of [[-1.5,1.1,.9],[1.3,1.25,1.0]]){box(g,x,.42,z,w,.06,.22);for(const dx of [-w/2+.08,w/2-.08])beam(g,[x+dx,.1,z],[x+dx,.42,z],.02);}
     for(let i=0;i<40;i++){const a=Math.random()*Math.PI*2,r=.2+Math.random()*.5;beam(g,[1.9,.2,1.3],[1.9+r*Math.cos(a)*.6,.9+Math.random()*1.2,1.3+r*Math.sin(a)*.6],.004);}
   };
@@ -457,28 +521,31 @@
     let seed=code.split('').reduce((s,c)=>s+c.charCodeAt(0),321);
     const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
     const positions=[],normals=[],seeds=[],ambient=[],features=[];
-    const count=innerWidth<760?12500:23000;
+    const count=innerWidth<760?18000:42000;
     for(let i=0;i<count;i++){
-      const r=random()*total;let lo=0,hi=weights.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(weights[mid]<r)lo=mid+1;else hi=mid;}
+      const r=(i+random())*total/count;let lo=0,hi=weights.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(weights[mid]<r)lo=mid+1;else hi=mid;}
       const tri=triangles[lo],u=Math.sqrt(random()),v=random();const p=tri.a.clone().multiplyScalar(1-u).addScaledVector(tri.b,u*(1-v)).addScaledVector(tri.c,u*v);
-      // Loose rather than crisp: every sample drifts a little off its surface, and some drift well clear of it.
-      const g1=(random()+random()+random()-1.5)*.04,g2=(random()+random()+random()-1.5)*.04,g3=(random()+random()+random()-1.5)*.04;
-      p.x+=g1;p.y+=g2;p.z+=g3;p.addScaledVector(tri.normal,(random()-.5)*.06);
-      if(random()<.14){const t=random()*TAU,c=random()*2-1,sn=Math.sqrt(1-c*c),k=.08+.38*random()*random();p.x+=k*sn*Math.cos(t);p.y+=k*c;p.z+=k*sn*Math.sin(t);}
+      // Keep fine members on their surfaces, with a small bias above the depth pass.
+      p.addScaledVector(tri.normal,(random()-.5)*.003);
       positions.push(p.x,p.y,p.z);normals.push(tri.normal.x,tri.normal.y,tri.normal.z);seeds.push(random());ambient.push(0);features.push(0);
     }
     const segments=[],lengths=[];let length=0;
     root.traverse(o=>{if(!o.isLine)return;const p=o.geometry.attributes.position;const add=(i,j)=>{const a=new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld),b=new T.Vector3().fromBufferAttribute(p,j).applyMatrix4(o.matrixWorld),len=a.distanceTo(b);if(len<1e-8)return;length+=len;segments.push({a,b});lengths.push(length);};
       if(o.isLineSegments){for(let i=0;i<p.count-1;i+=2)add(i,i+1);}else{for(let i=0;i<p.count-1;i++)add(i,i+1);if(o.isLineLoop)add(p.count-1,0);}
     });
-    if(segments.length)for(let i=0;i<3200;i++){
-      const r=random()*length;let lo=0,hi=lengths.length-1;while(lo<hi){const m=(lo+hi)>>1;if(lengths[m]<r)lo=m+1;else hi=m;}
-      const s=segments[lo],p=s.a.clone().lerp(s.b,random());p.x+=(random()-.5)*.05;p.y+=(random()-.5)*.05;p.z+=(random()-.5)*.05;positions.push(p.x,p.y,p.z);normals.push(0,0,1);seeds.push(random());ambient.push(0);features.push(1);
+    // Even spacing along the edge network preserves slender rails and arch profiles.
+    const edgeCount=Math.min(13500,Math.ceil(length*44));
+    for(let i=0,j=0;i<edgeCount;i++){
+      const d=(i+.28+random()*.44)*length/edgeCount;
+      while(j+1<lengths.length && lengths[j]<d)j++;
+      const start=j?lengths[j-1]:0,seg=segments[j];
+      const p=seg.a.clone().lerp(seg.b,(d-start)/(lengths[j]-start));
+      positions.push(p.x,p.y,p.z);normals.push(0,0,1);seeds.push(random());ambient.push(0);features.push(1);
     }
-    // Sparse, irregular satellite clouds, rather than an evenly filled box around the object.
-    for(let i=0;i<4500;i++){
-      const t=random()*TAU,cost=random()*2-1,sint=Math.sqrt(1-cost*cost),radius=1.25+Math.pow(random(),1.6)*1.5;
-      positions.push(radius*sint*Math.cos(t),radius*cost*.8,radius*sint*Math.sin(t));normals.push(0,1,0);seeds.push(random());ambient.push(1);features.push(0);
+    for(let i=0;i<850;i++){
+      const j=3*Math.floor(random()*count),r=.06+.75*random()**2;
+      positions.push(positions[j]+(random()-.5)*r,positions[j+1]+(random()-.5)*r,positions[j+2]+(random()-.5)*r);
+      normals.push(0,1,0);seeds.push(random());ambient.push(1);features.push(0);
     }
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('aNormal',new T.Float32BufferAttribute(normals,3));geo.setAttribute('aSeed',new T.Float32BufferAttribute(seeds,1));geo.setAttribute('aAmbient',new T.Float32BufferAttribute(ambient,1));geo.setAttribute('aFeature',new T.Float32BufferAttribute(features,1));
     const material=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -486,23 +553,23 @@
       vertexShader:`attribute vec3 aNormal;attribute float aSeed,aAmbient,aFeature;uniform float uTime,uReveal,uPointScale;varying float vLight,vAmbient,vSeed,vScan,vFeature;
         void main(){vAmbient=aAmbient;vSeed=aSeed;vFeature=aFeature;
           vec3 p=position;float travel=mod(uTime*.75,5.2);float scanY=2.6-travel;
-          vScan=exp(-pow((p.y-scanY)/.105,2.));
+          vScan=exp(-abs(p.y-scanY)*9.);
           float delay=(1.7-p.y)/3.4*.38;float form=smoothstep(delay,delay+.6,uReveal);
           vec3 cloud=p+vec3(sin(aSeed*91.),cos(aSeed*53.),sin(aSeed*37.))*1.25;
           p=mix(cloud,p,form);
           if(aAmbient>.5){p+=vec3(sin(uTime*.31+aSeed*37.),cos(uTime*.27+aSeed*29.),sin(uTime*.23+aSeed*61.))*.14;}
-          vec3 n=normalize(normalMatrix*aNormal);vLight=.3+.7*abs(dot(n,normalize(vec3(.4,.6,1.))));
+          vec3 n=normalize(normalMatrix*aNormal);vLight=.3+.7*abs(dot(n,normalize(vec3(-.5,.8,.48))));
           vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
-          gl_PointSize=clamp((aAmbient>.5?8.:13.+aSeed*5.+aFeature*3.+vScan*8.)*uPointScale/(-mv.z),.65,4.4);
+          gl_PointSize=clamp((aAmbient>.5?6.:8.3+aSeed*3.4+aFeature*1.8+vScan*1.2)*uPointScale/(-mv.z),.65,4.4);
         }`,
       fragmentShader:`varying float vLight,vAmbient,vSeed,vScan,vFeature;
         void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;float soft=1.-smoothstep(.18,.5,r);
-          float alpha=(vAmbient>.5?.12+.13*vSeed:.30+.40*vLight+vFeature*.18)*soft;
-          vec3 color=mix(vec3(.20,.70,.88),vec3(.62,.97,1.),vLight*.55+vScan*.45);
-          gl_FragColor=vec4(color,alpha*(1.+vScan*1.5));
+          float alpha=(vAmbient>.5?.08+.10*vSeed:.23+.38*vLight+vFeature*.12)*soft;
+          vec3 color=mix(vec3(.18,.56,.76),vec3(.73,.97,1.),vLight*.64+vScan*.22);
+          gl_FragColor=vec4(color,alpha*(1.+vScan*.28));
         }`
     });
-    const points=new T.Points(geo,material);points.userData={code,extent:root.userData.extent,pointCount:count,geometryType:'sampled_xyz_surfaces'};particleCache.set(code,points);return points;
+    const points=new T.Points(geo,material);points.userData={code,extent:root.userData.extent,pointCount:positions.length/3,geometryType:'sampled_xyz_surfaces'};particleCache.set(code,points);return points;
   }
   const depthCache=new Map();
   function depthModel(code){
@@ -512,9 +579,43 @@
       for(let i=0;i<n;i++){const v=new T.Vector3().fromBufferAttribute(p,idx?idx.getX(i):i).applyMatrix4(o.matrixWorld);xyz.push(v.x,v.y,v.z);}
     });
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
-    // Invisible depth pre-pass suppresses points behind the nearest real surface.
-    // It writes no color: there are no visible solid faces in the hologram.
-    const m=new T.Mesh(geo,new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));
+    // One solid depth pass plus a single batched line draw for all architectural details.
+    geo.computeVertexNormals();
+    const mat=new T.ShaderMaterial({
+      side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1.8,polygonOffsetUnits:2,
+      uniforms:{uSettle:{value:1}},
+      vertexShader:`varying vec3 n;varying float y;
+        void main(){n=normalMatrix*normal;y=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec3 n;varying float y;uniform float uSettle;
+        void main(){
+          vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
+          float light=.14+.86*max(dot(N,normalize(vec3(-.55,.85,.38))),0.);
+          float rim=pow(1.-abs(N.z),3.);
+          vec3 base=vec3(.008,.043,.071);
+          vec3 ink=vec3(.032,.21,.28)*light+vec3(.02,.09,.105)*rim;
+          gl_FragColor=vec4(base+ink*uSettle*clamp(.92+.15*y,.6,1.2),1.);
+        }`
+    });
+    const m=new T.Mesh(geo,mat), edges=[],colors=[];
+    root.traverse(o=>{
+      if(!o.isLine)return;
+      const a=o.geometry.attributes.position;
+      const stroke=(i,j)=>{
+        const color=o.material===fine?[.115,.39,.46]:[.41,.77,.85];
+        for(const k of [i,j]){
+          const v=new T.Vector3().fromBufferAttribute(a,k).applyMatrix4(o.matrixWorld);
+          edges.push(v.x,v.y,v.z);colors.push(...color);
+        }
+      };
+      for(let i=0;i<a.count-1;i+=o.isLineSegments?2:1)stroke(i,i+1);
+      if(o.isLineLoop)stroke(a.count-1,0);
+    });
+    const wire=new T.BufferGeometry();
+    wire.setAttribute('position',new T.Float32BufferAttribute(edges,3));
+    wire.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    const outline=new T.LineSegments(wire,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.65,depthWrite:false}));
+    m.add(outline);
+    m.userData.settle=k=>{mat.uniforms.uSettle.value=k;outline.material.opacity=k*.65;};
     depthCache.set(code,m);return m;
   }
   window.BCAHolograms={codes:Object.keys(makers),model,particles,depthModel,getRenderer};

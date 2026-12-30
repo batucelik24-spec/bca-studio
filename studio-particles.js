@@ -22,24 +22,30 @@
       uniform vec2 uPointer,uCenter,uHalf;
       varying float vAlpha,vFeature,vDepth;
       `+F.glsl+`
+      vec3 fitForm(vec3 p,float kind){
+        if(kind<.5)return p*.82;
+        if(kind<1.5)return p*1.03;
+        if(kind<2.5)return p*.69;
+        if(kind<3.5)return p*(uMobile>.5?.59:.82);
+        if(kind<4.5)return (p+vec3(-.56,.62,0.))*.64;
+        return (p+vec3(0.,1.68,0.))*.47;
+      }
       void main(){
         float slow=uTime;vec3 a=bcaLife(position,aDetail,uFrom,slow);float ga=bcaGlow;vec3 b=bcaLife(aNext,aNextDetail,uTo,slow);float glow=mix(ga,bcaGlow,smoothstep(0.,1.,uMix));
         float k=smoothstep(0.,1.,uMix),burst=sin(k*3.14159265);
-        float fx=mix(aDetail.x<0.?.1:aDetail.x,aNextDetail.x<0.?.1:aNextDetail.x,k);vec3 p=mix(a,b,k);
+        float fx=mix(aDetail.x<0.?.1:aDetail.x,aNextDetail.x<0.?.1:aNextDetail.x,k);vec3 p=mix(fitForm(a,uFrom),fitForm(b,uTo),k);
         float seed=fract(sin(dot(position,vec3(12.9898,78.233,39.425)))*43758.54);
         p+=vec3(sin(seed*47.+uTime*.35),cos(seed*61.),sin(seed*89.))*burst*.20;
         p.xy+=uPointer*.08;p.xy+=uCenter;
         vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
         vFeature=fx;vDepth=clamp((p.z+3.)/6.,0.,1.);
-        vec2 uv=(p.xy+uHalf)/(2.*uHalf);
-        float quiet=(1.-smoothstep(.30,.53,uv.x))*smoothstep(.20,.38,uv.y)*(1.-smoothstep(.86,.98,uv.y));
-        if(uMobile>.5)quiet=smoothstep(.65,.83,uv.y);
-        vAlpha=clamp(mix(.42,.86,fx)*(.45+.55*glow),0.,1.)*mix(.72,1.,vDepth)*(1.-quiet*.8)*uPresence;
-        gl_PointSize=uSize*mix(1.0,1.7,fx)*(.8+.2*glow)*mix(.9,1.18,vDepth);
+        float quiet=1.-smoothstep(-2.9,-1.6,p.z);
+        vAlpha=clamp(mix(.23,.88,fx)*(.53+.47*glow),0.,1.)*mix(.62,1.,vDepth)*(1.-quiet*.35)*uPresence*mix(1.,.64,uMobile);
+        gl_PointSize=uSize*mix(.88,1.6,fx)*(.86+.14*glow)*mix(.85,1.17,vDepth);
       }`,
     fragmentShader:`varying float vAlpha,vFeature,vDepth;
       void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;float soft=1.-smoothstep(.16,.5,d);
-      vec3 ink=mix(vec3(.137,.251,.902),vec3(.12,.19,.52),vFeature*.35);
+      vec3 ink=mix(vec3(.27,.58,1.),vec3(.07,.125,.53),.22*vDepth+.78*vFeature);
       gl_FragColor=vec4(ink,vAlpha*soft);
       }`
   });
@@ -60,9 +66,9 @@
         uv+=vec2(sin(uv.y*9.+t*1.4+aSeed.x*2.),cos(uv.x*7.-t+aSeed.x*2.))*.055;
         if(aSeed.z>.80)uv=fract(position.xy+vec2(sin(t+position.y*5.)*.06,-t*.035));
         uv=fract(uv);vec2 p=(uv*2.-1.)*uHalf;
-        float quiet=(1.-smoothstep(.28,.57,uv.x))*smoothstep(.14,.35,uv.y)*(1.-smoothstep(.86,.98,uv.y));
-        if(uMobile>.5)quiet=smoothstep(.61,.82,uv.y);
-        vOpacity=(.14+.29*aSeed.y)*(1.-quiet*.82);
+        vec2 fade=smoothstep(vec2(0.),vec2(.13,.17),min(uv,1.-uv));
+        float ink=uMobile>.5?.28:smoothstep(.33,.68,uv.x);
+        vOpacity=(.12+.24*aSeed.y)*ink*fade.x*fade.y;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,-2.,1.);
         gl_PointSize=uSize*(.65+.75*pow(aSeed.y,4.));
       }`,fragmentShader:`varying float vOpacity;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(.137,.251,.902,vOpacity*(1.-smoothstep(.15,.5,d)));}`
@@ -85,9 +91,10 @@
   view.addEventListener('pointermove',e=>{uniforms.uPointer.value.set((e.clientX/innerWidth-.5)*2,(.5-e.clientY/innerHeight)*2);},{passive:true});
   view.addEventListener('pointerleave',()=>uniforms.uPointer.value.set(0,0));
   function presence(){
-    const bottom=view.querySelector('.s-hero').getBoundingClientRect().bottom;
-    const k=Math.max(0,Math.min(1,(bottom/innerHeight-.22)/.35));
-    uniforms.uPresence.value=k*k*(3-2*k);points.visible=k>.001;
+    const bounds=canvas.getBoundingClientRect();
+    points.visible=bounds.bottom>0 && bounds.top<innerHeight;
+    if(!points.visible){cancelAnimationFrame(raf);raf=0;return;}
+    start();
     if(paused||reduced.matches){dirty=true;start();}
   }
   addEventListener('scroll',presence,{passive:true});
@@ -95,11 +102,11 @@
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
     renderer.setSize(w,h,false);const halfH=4.4,halfW=halfH*w/h;
     camera.left=-halfW;camera.right=halfW;camera.top=halfH;camera.bottom=-halfH;camera.updateProjectionMatrix();
-    const small=w<=760;uniforms.uHalf.value.set(halfW,halfH);uniforms.uMobile.value=small?1:0;
-    const scale=small?Math.min(1.05,halfW*.40):Math.min(1.75,halfW*.62);
+    const small=innerWidth<=760;uniforms.uHalf.value.set(halfW,halfH);uniforms.uMobile.value=small?1:0;
+    const scale=small?Math.min(1.42,halfW*.405):Math.min(1.54,halfW*.205);
     points.scale.setScalar(scale);
     // Offset is expressed in object units because the point group scales as a whole.
-    const centerX=small?.25:halfW*.53,centerY=small?-.95:.15;
+    const centerX=small?0:halfW*.51,centerY=0;
     uniforms.uCenter.value.set(centerX/scale,centerY/scale);
     canvas.dataset.pointCount=String(count);canvas.dataset.ambientCount=String(ambientCount);presence();dirty=true;start();
   }
@@ -111,7 +118,7 @@
     renderer.render(scene,camera);dirty=false;
     if(!paused&&!reduced.matches&&!raf)raf=requestAnimationFrame(tick);
   }
-  function start(){if(!raf&&!view.hidden&&!document.hidden){last=0;raf=requestAnimationFrame(tick);}}
+  function start(){if(!raf&&points.visible&&!view.hidden&&!document.hidden){last=0;raf=requestAnimationFrame(tick);}}
   new ResizeObserver(size).observe(canvas);
   new MutationObserver(()=>{if(!view.hidden){size();start();}else if(raf){cancelAnimationFrame(raf);raf=0;last=0;}}).observe(view,{attributes:true,attributeFilter:['hidden']});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)start();else if(raf){cancelAnimationFrame(raf);raf=0;last=0;}});

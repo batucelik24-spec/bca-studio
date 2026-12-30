@@ -2,7 +2,7 @@
 (() => {
   const cover = 'img/torii/gate-2240.webp';
   const project = {
-    code: 'TOR', studio: true, name: 'Torii Gate', kind: 'Ahşap geçit',
+    code: 'TOR', studio: false, name: 'Torii Gate', kind: 'Ahşap geçit',
     img: cover, thumb: 'img/torii/gate-640.webp',
     facts: [
       ['Durum', 'İnşa edildi'],
@@ -22,6 +22,7 @@
       variants: [640, 1280, 2240].map(w => ['img/torii/gate-' + w + '.webp', w])
     }
   };
+  media[project.thumb] = media[cover];
   const group = 'İmalat ve montaj kılavuzu';
   const titles = [
     ['Parça listesi ve üst kiriş', 'Parts list and lintel'],
