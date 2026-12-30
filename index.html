@@ -319,7 +319,7 @@ dialog#proj.closing::backdrop{animation:fadeout .26s ease forwards}
 
 /* hologram on card hover */
 .thumb .holo{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
-.thumb.holo-on::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.35))}
+.thumb.holo-on::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(127,233,255,.07) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.35))}
 .thumb .badge,.thumb .status{z-index:3}
 
 .portrait.photo{background:#fff}
@@ -1023,8 +1023,8 @@ html{overflow-wrap:break-word}
 </dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="holograms.js?v=torii-1"></script>
-<script src="hologram-transition.js?v=detail-1"></script>
+<script src="holograms.js?v=mass-2"></script>
+<script src="hologram-transition.js?v=scan-1"></script>
 <link rel="stylesheet" href="pace.css?v=20261102">
 <link rel="stylesheet" href="studio-particles.css?v=studio-2">
 <script src="pace-data.js?v=20261102"></script>
@@ -1034,7 +1034,7 @@ html{overflow-wrap:break-word}
 <script src="portfolio-data.js?v=20261117-soc"></script>
 <script src="stc-motion-data.js?v=20261102-complete"></script>
 <script src="alpha-motion.js?v=20261102-embedded"></script>
-<script src="studio-forms.js?v=detail-1"></script>
+<script src="studio-forms.js?v=home-restore-1"></script>
 <script src="content.js?v=studio-2"></script>
 <script>/* editor preview: ?draft shows the unpublished draft from this browser only */
 window.BCA_PUBLISHED = window.BCA_CONTENT;
@@ -1241,7 +1241,7 @@ function imageVariants(src, sizes){
 IMAGES.forEach(im=>{ const f = FOCUS[im.src]; if(f) im.focus = [f[0]/100, 1 - f[1]/100]; });
 const isPhone = innerWidth <= 760;
 const touchDevice = matchMedia('(hover:none) and (pointer:coarse)').matches;
-const N = isPhone ? 22000 : 104000;
+const N = isPhone ? 14000 : 80000;
 
 const TEAM = [
   {n:'Batuhan Çelik', r:'Kurucu · Mimar · Yazılım Geliştirici', i:'BÇ', img:'img/pf/batuhan-celik-portrait.png', b:'Erzincan, 2001. Ondokuz Mayıs Üniversitesi Mimarlık. Bahadır Kul Architects’te tasarım ekibi lideri, EERI Seismic Design OMU Chapter kurucu üyesi. Mimarlık kadar dijital sanatla da ilgileniyor.', profile:window.BCAPortfolio?.profile},
@@ -2336,17 +2336,17 @@ const plane = new THREE.Mesh(new THREE.PlaneGeometry(1,1), imgMat); plane.positi
 /* ---------- studio forms (each N points) ---------- */
 const R = Math.random, TAU = Math.PI*2;
 
-/* Optical centres and scales for the space between the home navigation links. */
-const LAYOUT = [
-  {x:0, y:-.25, s:.91},   /* butterfly */
-  {x:0, y:0,    s:1.2},    /* peony */
-  {x:0, y:0,    s:.88},    /* cosmos */
-  {x:0, y:0,    s:.78},    /* black hole */
-  {x:-.56,y:.62,s:.75},    /* jellyfish */
-  {x:0, y:1.68, s:.51}     /* bouquet */
+/* per-form placement: the form grows past the frame on one side, the other side stays empty for the text */
+const LAYOUT = [   /* all forms sit to the right and grow past the frame; the left stays open for the text */
+  {x: 3.3, y: 0.3,  s: 1.45},  /* butterfly */
+  {x: 3.4, y:-0.1,  s: 1.5},   /* peony */
+  {x: 3.6, y: 0.1,  s: 1.15},  /* cosmos */
+  {x: 3.2, y: 0.1,  s: 1.05},  /* black hole */
+  {x: 3.5, y: 0.9,  s: 1.2},   /* jellyfish */
+  {x: 3.5, y: 0.2,  s: 0.92}   /* bouquet */
 ];
 /* the same point anatomy as Studio (studio-forms.js); motion is computed per point on the GPU */
-const FORM_DATA = BCAStudioForms.names.map((_,i)=>BCAStudioForms.make(i, N));
+const FORM_DATA = BCAStudioForms.names.map((_,i)=>BCAStudioForms.make(i, N, 'home'));
 const SHAPES = FORM_DATA.map(f=>f.positions);
 
 /* particle buffers */
@@ -2389,15 +2389,15 @@ const pMat = new THREE.ShaderMaterial({
       float glow = 0.0;
       if(uWa > 0.0){ shape += bcaLife(aSA, aDA, uKa, uMotion) * uWa; glow += bcaGlow * uWa; }
       if(uWb > 0.0){ shape += bcaLife(aSB, aDB, uKb, uMotion) * uWb; glow += bcaGlow * uWb; }
-      /* Leave a thin drifting veil around the anatomical detail. */
+      /* 16% of points form a drifting cloud that hugs the form */
       float r1=particleHash(aRand+vec3(1.3,2.7,3.1));
       float r2=particleHash(aRand+vec3(8.1,4.3,2.6));
       float r3=particleHash(aRand+vec3(5.9,7.2,9.4));
-      float amb = step(0.938,r3);
+      float amb = step(0.84,r3);
       vec3 drift = vec3(sin(uTime*0.23 + aSeed*40.0), cos(uTime*0.19 + aSeed*23.0), sin(uTime*0.17 + aSeed*11.0));
       shape += amb * (aRand*(.8+2.2*r2)+drift*.8);
-      shape += aRand * uMorph * 0.55;
-      shape += vec3(sin(uTime*.5+aSeed*6.28), cos(uTime*.4+aSeed*9.0), sin(uTime*.3+aSeed*3.0)) * 0.008;
+      shape += aRand * uMorph * 0.9;
+      shape += vec3(sin(uTime*.5+aSeed*6.28), cos(uTime*.4+aSeed*9.0), sin(uTime*.3+aSeed*3.0)) * 0.025;
       float c = cos(uRot), s = sin(uRot);
       shape.xz = mat2(c,-s,s,c) * shape.xz;
       shape = shape*uScale + uPos;
@@ -2426,13 +2426,12 @@ const pMat = new THREE.ShaderMaterial({
       wp.z += f*0.4;
       vec4 mv = viewMatrix * wp;
       gl_Position = projectionMatrix * mv;
-      float feature=clamp(aDA.x*uWa+aDB.x*uWb,0.,1.);
-      gl_PointSize = mix(2.6, (0.88 + feature*.85 + aSeed*.47) * mix(1.0, 0.7, amb), k) * uPix * (14.0 / -mv.z);
+      gl_PointSize = mix(2.6, (0.9 + aSeed*1.3) * mix(1.0, 0.7, amb), k) * uPix * (14.0 / -mv.z);
       /* the form keeps the colours of the image it came from: a touch more saturated and deepened so it reads on the light ground */
       float lum = dot(aCol, vec3(0.299,0.587,0.114));
       vec3 rich = clamp(mix(vec3(lum), aCol, 1.45), 0.0, 1.0) * (lum > 0.7 ? 0.72 : 0.9);
       vCol = mix(aCol, rich, smoothstep(0.35, 0.95, k));
-      vA = smoothstep(0.03, 0.3, uProg) * mix(0.95, (0.36 + 0.41*feature + 0.22*aSeed) * mix(1.0, 0.6, amb), k) + f*0.3;
+      vA = smoothstep(0.03, 0.3, uProg) * mix(0.95, (0.45 + 0.5*aSeed) * mix(1.0, 0.6, amb), k) + f*0.3;
       /* Wisps fade below the stage, keeping body copy clear. */
       float spill=smoothstep(-uHalfH-1.8,-uHalfH+.2,p.y);
       vA*=spill*mix(1.0,.38,amb)*mix(1.0,clamp(.45+.55*glow,.3,1.6),k*(1.0-amb));
@@ -2579,13 +2578,11 @@ function frame(){
   pMat.uniforms.uKa.value = ci; pMat.uniforms.uKb.value = nx;
   pMat.uniforms.uWa.value = 1-bl; pMat.uniforms.uWb.value = bl;
   pMat.uniforms.uMorph.value = Math.sin(bl*Math.PI);
-  // On phones the links sit below the form. Elsewhere reserve both side margins.
-  const La=LAYOUT[ci], Lb=LAYOUT[nx], phone=innerWidth<=760;
-  const fit=Math.min(1,PW/(phone?7:12.5));
-  const scale=(La.s+(Lb.s-La.s)*bl)*fit;
-  pMat.uniforms.uScale.value=scale;
-  pMat.uniforms.uPos.value.set((La.x+(Lb.x-La.x)*bl)*scale,
-    (La.y+(Lb.y-La.y)*bl)*scale+(phone ? .58 : 0),0);
+  /* placement: grow to one side, keep the other empty; text moves to the empty side */
+  const La = LAYOUT[ci], Lb = LAYOUT[nx], narrow = W < 900, fit = Math.min(1, PW/12.5);
+  const lxv = narrow ? 0 : (La.x + (Lb.x-La.x)*bl)*fit, lyv = (La.y + (Lb.y-La.y)*bl) + (narrow ? 0.8 : 0);
+  pMat.uniforms.uScale.value = (La.s + (Lb.s-La.s)*bl) * (narrow ? 0.7 : 1);
+  pMat.uniforms.uPos.value.set(lxv, lyv, 0);
   const shown = bl < 0.5 ? ci : nx;
   if(shown !== formIdx){ formIdx = shown; if(mode==='studio') hudText(); }
 
@@ -2631,20 +2628,12 @@ requestAnimationFrame(frame);
     if(active.target===0&&active.opacity<.015){stop();return;}
     renderer.domElement.style.opacity=active.opacity;
     // Full orbit exposes side and rear faces. Mouse provides an additional inspection angle.
-    const ease=1-Math.exp(-Math.min(.1,t-(active.lastT||0))*7);
-    active.lastT=t;
-    active.yaw+=(active.mx*.95-active.yaw)*ease;
-    active.tilt+=(active.my*.32-active.tilt)*ease;
-    active.model.rotation.y=t*.19+active.yaw;
-    active.model.rotation.x=active.tilt;
+    active.model.rotation.y=t*.40+active.mx*1.1;
+    active.model.rotation.x=active.my*.28;
     active.model.material.uniforms.uTime.value=t;
-    active.model.material.uniforms.uReveal.value=Math.min(1,t*1.28);
+    active.model.material.uniforms.uReveal.value=Math.min(1,t*.6);
     active.model.material.uniforms.uPointScale.value=renderer.getPixelRatio();
-    active.depth.rotation.copy(active.model.rotation);renderer.autoClear=false;renderer.clear();if(t>.69){
-      active.depth.userData.settle(Math.min(1,(t-.69)*3.5));
-      renderer.render(depthScene,camera);
-    }
-    renderer.render(scene,camera);raf=requestAnimationFrame(frame);
+    active.depth.rotation.copy(active.model.rotation);renderer.autoClear=false;renderer.clear();if(t>1.6)renderer.render(depthScene,camera);renderer.render(scene,camera);raf=requestAnimationFrame(frame);
   }
   function enter(card){
     if(document.querySelector('.arch-panel.is-animating'))return;
@@ -2652,17 +2641,12 @@ requestAnimationFrame(frame);
     stop();const code=card.getAttribute('href').split('-').pop(),m=lib.particles(code);if(!m)return;
     const thumb=card.querySelector('.thumb');if(!thumb)return;
     try{renderer=lib.getRenderer();}catch(e){return;}
-    renderer.setSize(thumb.clientWidth,thumb.clientHeight,false);
-    camera.aspect=thumb.clientWidth/thumb.clientHeight;
-    const [w,h,d]=m.userData.extent, span=Math.max(w,h,d);
-    const diagonal=Math.hypot(w,d)/span;
-    camera.zoom=Math.min(1.38,1.16*camera.aspect/diagonal,1.18/(h/span+.41*diagonal));
-    camera.updateProjectionMatrix();
+    renderer.setSize(thumb.clientWidth,thumb.clientHeight,false);camera.aspect=thumb.clientWidth/thumb.clientHeight;camera.updateProjectionMatrix();
     observer.observe(thumb);
     renderer.domElement.dataset.model=code;renderer.domElement.dataset.geometry='xyz-surface-particles';renderer.domElement.style.opacity='0';
     thumb.appendChild(renderer.domElement);thumb.classList.add('holo-on');stage.add(m);
     const depth=lib.depthModel(code);depthScene.add(depth);
-    active={card,thumb,model:m,depth,start:performance.now(),mx:0,my:0,yaw:0,tilt:0,opacity:0,target:1};raf=requestAnimationFrame(frame);
+    active={card,thumb,model:m,depth,start:performance.now(),mx:0,my:0,opacity:0,target:1};raf=requestAnimationFrame(frame);
   }
   if(touchDevice){
     document.documentElement.dataset.touchModels='on';

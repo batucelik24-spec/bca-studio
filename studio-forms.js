@@ -45,7 +45,7 @@
     const z=(hind?-.035:0)+.16*u*u+.025*Math.sin(u*PI)*Math.sin(th*.31);
     return [x,y,z];
   }
-  function butterfly(r,o){
+  function butterfly(r,o,detailed){
     const q=r(),side=r()<.5?-1:1;
     if(q<.075){                                                     // body
       const k=r();
@@ -73,7 +73,7 @@
     }else if(s<.60){                                                 // submarginal lunules between veins
       const i=Math.floor(r()*(w.veins.length-1)),a=w.veins[i],b=w.veins[i+1],p=r()*TAU,rr=Math.sqrt(r());
       th=(a+b)/2+(b-a)*.26*Math.cos(p)*rr;u=w.spotU+.045*Math.sin(p)*rr;f=rr>.85?.85:.42;
-    }else if(s<.71){
+    }else if(detailed && s<.71){
       // Secondary veins branch from the main radial veins towards the scalloped rim.
       const i=Math.floor(r()*(w.veins.length-1)),a=w.veins[i],b=w.veins[i+1];
       const v=r(),k=Math.floor(r()*3);
@@ -89,7 +89,7 @@
   /* ---------------- peony: ten whorls of ruffled petals around a crown of stamens ---------------- */
   const LAYERS=10;
   const LAYER_CDF=(()=>{const w=[];let sum=0;for(let l=0;l<LAYERS;l++){const k=l/(LAYERS-1);sum+=(1.95-.95*k)*(.95-.45*k)*(5+Math.round(l*1.15))*Math.pow(1-.62*k,2);w.push(sum);}return w.map(x=>x/sum);})();
-  function petalPoint(layer,petal,count,s,v,jit){
+  function petalPoint(layer,petal,count,s,v,jit,detailed){
     const k=layer/(LAYERS-1);                                       // 0 outer .. 1 inner
     const r0=.10+.36*(1-k),L=1.9-.95*k,W=.98-.45*k,e0=.18+1.0*k,c=-.12+1.65*k;
     const a=petal/count*TAU+layer*2.39996+jit*.18;
@@ -98,11 +98,11 @@
     const w=W*Math.pow(Math.max(0,s),.55)*Math.pow(Math.max(0,1-Math.pow(s,5)),.5)*1.08;
     const cup=(.18+.22*k)*v*v*w;
     const ruff=(.09-.04*k)*Math.sin(v*7.3+s*11+petal*1.7+layer)*Math.pow(s,2.6)+.03*Math.sin(v*23+layer*3)*Math.pow(s,4);
-    const n=cup+ruff+.014*Math.cos(31*v+2*s)*Math.sin(s*PI),nr=-Math.sin(e),ny=Math.cos(e);                // petal normal in the radial plane
+    const n=cup+ruff+(detailed ? .014*Math.cos(31*v+2*s)*Math.sin(s*PI) : 0),nr=-Math.sin(e),ny=Math.cos(e);                // petal normal in the radial plane
     const R=rho+nr*n,Y=.18+h+ny*n,ca=Math.cos(a),sa=Math.sin(a);
     return [ca*R-sa*v*w,Y,sa*R+ca*v*w];
   }
-  function flower(r,o){
+  function flower(r,o,detailed){
     const q=r();
     if(q<.035){                                                     // stamens and carpels
       const t=r();
@@ -118,9 +118,12 @@
     let s=r(),v=r()*2-1,f;
     const m=r();
     if(m<.22){v=r()<.5?-1:1;s=Math.min(s,.985);f=.9-.35*layer/(LAYERS-1);}               // outline
-    else if(m<.50){v=(Math.floor(r()*13)/6)-1;s=Math.pow(r(),.78);v*=.85+.10*s;f=.62-.27*layer/(LAYERS-1);}   // veins fanning along the petal
+    else if(m<.50){
+      if(detailed){v=(Math.floor(r()*13)/6)-1;s=Math.pow(r(),.78);v*=.85+.10*s;f=.62-.27*layer/(LAYERS-1);}
+      else{v=(Math.floor(r()*9)/8)*2-1;v*=.92;s=Math.pow(s,.8);f=.55-.25*layer/(LAYERS-1);}
+    }   // veins fanning along the petal
     else{s=Math.sqrt(s);f=(.08+.2*Math.pow(Math.abs(v),3)+.12*s*s)*(1-.5*layer/(LAYERS-1));}
-    const p=petalPoint(layer,petal,count,s,v,jit);
+    const p=petalPoint(layer,petal,count,s,v,jit,detailed);
     o(p[0],p[1],p[2],f,1,layer/(LAYERS-1),s);
   }
 
@@ -137,9 +140,9 @@
     const cy2=Math.cos(ry),sy=Math.sin(ry);[X,Z]=[X*cy2+Z*sy,-X*sy+Z*cy2];
     o(X+cx,Y+cy,Z+cz,f,3,0,0);
   }
-  function cosmos(r,o){
+  function cosmos(r,o,detailed){
     const q=r();
-    if(q<.015){
+    if(detailed && q<.015){
       // Inclined clusters moving on the same orbits as the disk.
       const i=Math.floor(r()*5),rr=.7+i*.54,offset=r()*TAU,rad=(.025+.014*i)*Math.sqrt(r());
       o(rad*Math.cos(offset),rad*Math.sin(offset),0,.95,1,i*2.4+gauss(r)*.015,rr);return;
@@ -164,11 +167,11 @@
   /* ---------------- black hole: thin disk, lensed halo, photon ring, infalling streams ---------------- */
   /* in units of the shadow radius (√27 M ≈ 5.2 M): the photon ring sits at ~1, the disk's inner edge at the
      innermost stable orbit (6 M ≈ 1.15), and the far side of the disk is lensed over and under the shadow */
-  function blackhole(r,o){
+  function blackhole(r,o,detailed){
     const q=r();
     if(q<.40){                                                      // thin disk, denser and brighter inward
-      const ring=r()<.26;let rr;
-      if(ring)rr=1.18+Math.pow(Math.floor(r()*34)/33,1.7)*2.4;
+      const ring=r()<(detailed ? .26 : .18),rings=detailed ? 34 : 22;let rr;
+      if(ring)rr=1.18+Math.pow(Math.floor(r()*rings)/(rings-1),1.7)*2.4;
       else rr=1.18+2.4*Math.pow(r(),2.1);
       const a=r()*TAU,f=(ring?.42:.18)+.5*Math.exp(-(rr-1.18)*2.2);
       o(gauss(r)*.01,gauss(r)*.012*rr,0,Math.min(1,f),1,a,rr);return;
@@ -188,14 +191,14 @@
   }
 
   /* ---------------- jellyfish: bell, radial canals, gonads, oral arms, marginal tentacles ---------------- */
-  function jellyfish(r,o){
+  function jellyfish(r,o,detailed){
     const q=r();
-    if(q<.048){
+    if(detailed && q<.048){
       // Four curved sub-bell organs and their radial canals.
       const arc=.42+5.44*r(),k=Math.floor(r()*4),x=.38+.14*Math.cos(arc),y=.12*Math.sin(arc);
       o(1,0,0,.93,1,k*PI*.5+Math.atan2(y,x),Math.hypot(x,y));return;
     }
-    if(q<.34){                                                      // bell: a wide, slightly flattened lens
+    if(q<(detailed ? .34 : .30)){                                                      // bell: a wide, slightly flattened lens
       let a=r()*TAU,s,inset=0,f;const m=r();
       if(m<.38){s=Math.sqrt(r());f=.11;}                            // translucent exumbrella
       else if(m<.46){s=(Math.floor(r()*5)+1)/6+gauss(r)*.006;f=.32;} // faint growth bands
@@ -205,7 +208,10 @@
       else{s=Math.sqrt(r());inset=1;f=.13;}                         // subumbrella, seen through the bell
       o(inset,r(),0,f,1,a,Math.min(1,Math.max(0,s)));return;
     }
-    if(q<.42){const k=Math.floor(r()*24);o(Math.sin(k*7.31),Math.cos(k*3.7),0,.58,2,k/24*TAU+.3,Math.pow(r(),.75));return;}  // thin marginal tentacles
+    if(q<.42){ // thin marginal tentacles
+      const count=detailed ? 24 : 13,k=Math.floor(r()*count);
+      o(Math.sin(k*7.31),Math.cos(k*3.7),0,detailed ? .58 : .55,2,k/count*TAU+.3,Math.pow(r(),.75));return;
+    }
     // oral arms: four long, pleated curtains with lobed, frilled hems, spiralling down from the centre
     const arm=Math.floor(r()*4),layer=Math.floor(r()*2),s=Math.pow(r(),.9);let v=r()*2-1,f=.14;
     const e=r();
@@ -216,10 +222,10 @@
 
   /* ---------------- bouquet: translucent cupped flowers on long stems, each turned its own way ---------------- */
   const BQ_W=[1.25,1.3,1.0,1.2,.95].map(x=>x*x);const BQ_SUM=BQ_W.reduce((a,b)=>a+b,0);
-  function bouquet(r,o){
+  function bouquet(r,o,detailed){
     let u=r()*BQ_SUM,id=0;while(id<4&&u>BQ_W[id]){u-=BQ_W[id];id++;}
     const q=r();
-    if(q<.082){
+    if(detailed && q<.082){
       // Tapered leaves, sampled on either side of their midrib.
       const t=r(),side=id%2===0?1:-1,w=Math.sin(PI*t)**.76,v=r()<.3?0:2*r()-1;
       o(side*t*(.84+.1*id),.95*t+.33*w+.10*v*v*w,.22*v*w,Math.abs(v)<.08?.88:.27,3,id,.42+.06*id);
@@ -251,12 +257,15 @@
   const names=['Kelebek','Çiçek','Uzay','Kara delik','Denizanası','Çiçekler'];
   const samplers=[butterfly,flower,cosmos,blackhole,jellyfish,bouquet];
   const DUST=[.035,.036,.035,.028,.03,.03],DUSTR=[.55,.5,.8,.7,.6,.7];
-  function make(index,count){
+  // The home image dissolves into a looser cloud. Studio retains the fine linework.
+  const HOME_DUST=[.08,.08,.07,.06,.08,.07];
+  function make(index,count,view='studio'){
+    const detailed=view!=='home';
     const r=random(4103+index*7919),positions=new Float32Array(count*3),details=new Float32Array(count*4);
     let i=0;
     const out=(x,y,z,f,part,c,d)=>{positions[i*3]=x;positions[i*3+1]=y;positions[i*3+2]=z;details[i*4]=f;details[i*4+1]=part;details[i*4+2]=c;details[i*4+3]=d;};
-    const dust=Math.floor(count*DUST[index]);
-    for(;i<count-dust;i++)samplers[index](r,out);
+    const dust=Math.floor(count*(detailed ? DUST : HOME_DUST)[index]);
+    for(;i<count-dust;i++)samplers[index](r,out,detailed);
     /* dust: copies of the anatomy, scattered by a negative feature radius so they ride the same motion */
     for(;i<count;i++){
       const j=Math.floor(r()*(count-dust));

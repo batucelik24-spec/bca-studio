@@ -34,11 +34,11 @@
         varying vec2 vUV;varying float vLight,vAmbient,vSeed,vScan,vFeature,vMix;
         void main(){
           vUV=aPhotoUV;vAmbient=aAmbient;vSeed=aSeed;vFeature=aFeature;
-          vec3 p=position;float scanY=2.6-mod(uTime*.75,5.2);vScan=exp(-abs(p.y-scanY)*9.);
+          vec3 p=position;float scanY=2.6-mod(uTime*.75,5.2);vScan=exp(-pow((p.y-scanY)/.105,2.));
           float delay=(1.7-p.y)/3.4*.38,form=smoothstep(delay,delay+.6,uReveal);
           p=mix(p+vec3(sin(aSeed*91.),cos(aSeed*53.),sin(aSeed*37.))*1.25,p,form);
           if(aAmbient>.5)p+=vec3(sin(uTime*.31+aSeed*37.),cos(uTime*.27+aSeed*29.),sin(uTime*.23+aSeed*61.))*.14;
-          vLight=.3+.7*abs(dot(normalize(uNormal*aNormal),normalize(vec3(-.5,.8,.48))));
+          vLight=.3+.7*abs(dot(normalize(uNormal*aNormal),normalize(vec3(.4,.6,1.))));
           vec4 clip=uSourceMVP*vec4(p,1.);vec3 start=clip.xyz/clip.w;
           float stagger=(1.-aPhotoUV.y)*.08+aSeed*.05;
           float k=smoothstep(stagger,.86+stagger,uProgress);vMix=k;
@@ -46,14 +46,14 @@
           point.xy+=vec2(sin(aSeed*23.+k*3.5),cos(aSeed*17.+k*2.5))*sin(k*3.14159265)*.055;
           gl_Position=vec4(point,1.);
           float z=-(uSourceMV*vec4(p,1.)).z;
-          float size=clamp((aAmbient>.5?6.:8.3+aSeed*3.4+aFeature*1.8+vScan*1.2)/z,.65,4.4)*uSourceScale;
+          float size=clamp((aAmbient>.5?8.:13.+aSeed*5.+aFeature*3.+vScan*8.)/z,.65,4.4)*uSourceScale;
           gl_PointSize=mix(size,uPixelSize,smoothstep(.35,.95,k));
         }`,
       fragmentShader:`
         uniform sampler2D uPhoto;uniform vec4 uCrop;varying vec2 vUV;varying float vLight,vAmbient,vSeed,vScan,vFeature,vMix;
         void main(){
           float r=length(gl_PointCoord-.5);if(r>.5)discard;float soft=1.-smoothstep(.18,.5,r);
-          vec3 holo=mix(vec3(.18,.56,.76),vec3(.73,.97,1.),vLight*.64+vScan*.22);
+          vec3 holo=mix(vec3(.20,.70,.88),vec3(.62,.97,1.),vLight*.55+vScan*.45);
           vec3 photo=texture2D(uPhoto,vUV*uCrop.xy+uCrop.zw).rgb;
           float a=(vAmbient>.5?.13+.12*vSeed:.38+.47*vLight+vFeature*.25)*(1.+vScan*1.5);
           gl_FragColor=vec4(mix(holo,photo,smoothstep(.08,.8,vMix)),mix(a,1.,vMix)*soft);
