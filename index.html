@@ -5,8 +5,14 @@
 :root:is([data-view=globe],[data-view=architecture]){background:#000}
 :root[data-view=globe] body{background:#000}
 :root:is([data-view=globe],[data-view=architecture]) #v-home,:root[data-view=globe] body>footer{display:none}
-/* Reserve the first screen before any project links are measured. */
-#v-globe{position:relative;isolation:isolate;height:100vh;height:100svh;overflow:hidden;background:#000;color:#fff}
+/* Reserve space before measuring inline projects, including deep links. */
+#v-globe{position:relative;isolation:isolate;height:78vh;height:clamp(59svh,79vw,78svh);overflow:hidden;background:#000;color:#fff}
+#arch-catalog{scroll-margin-top:calc(72px + env(safe-area-inset-top,0px))}
+@media(min-width:980px) and (min-aspect-ratio:6/5){
+  #v-architecture .page-head{position:relative;z-index:1;pointer-events:none}
+  :root[data-view=architecture] #v-globe{margin-top:max(-80px,-5vw)}
+}
+:root[data-view=globe] #v-architecture>:not(#v-globe){display:none}
 :root[data-view=globe] #v-globe{position:fixed;inset:0;height:auto}
 </style>
 <link rel="stylesheet" href="visual-runtime.css?v=20261105-1">
@@ -793,11 +799,6 @@ html{overflow-wrap:break-word}
   </section>
 </main>
 
-<!-- The same scene opens Architecture and the standalone globe. -->
-<section id="v-globe" class="view" hidden>
-  <div id="globe-stage" translate="no"></div>
-</section>
-
 <!-- ================= ARCHITECTURE ================= -->
 <main id="v-architecture" class="view" hidden>
   <header class="topbar"><div class="wrap">
@@ -806,6 +807,11 @@ html{overflow-wrap:break-word}
   </div></header>
   <div class="wrap">
     <div class="page-head"><h1>Mimarlık</h1></div>
+  </div>
+  <section id="v-globe" hidden>
+    <div id="globe-stage" translate="no"></div>
+  </section>
+  <div class="wrap" id="arch-catalog">
     <div class="toolbar">
       <div class="pills" id="filters" role="group" aria-label="Kategoriye göre süz"></div>
       <div class="arch-tools">
@@ -1967,7 +1973,7 @@ async function showGlobe(){
   if(!globe){
     if(!$('globe-style')){
       const style=document.createElement('link');
-      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=3';
+      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=4';
       document.head.append(style);
     }
     const {createGlobe}=await import('./project-globe.js?v=3');
@@ -1996,8 +2002,9 @@ function route(){
   if(inline)view='architecture';
   if(!inline&&view!=='architecture')closeArchProject({animate:false,restore:false});
   DOC.dataset.tone = view === 'project' && projCtx === 's' ? 'light' : '';
-  ['home','architecture','studio'].forEach(v=>{ $('v-'+v).hidden = v !== view; });
-  $('v-globe').hidden=view!=='architecture'&&view!=='globe';
+  ['home','studio'].forEach(v=>{ $('v-'+v).hidden = v !== view; });
+  $('v-architecture').hidden=view!=='architecture'&&view!=='globe';
+  $('v-globe').hidden=$('v-architecture').hidden;
   DOC.dataset.view = view;
   homeActive = view === 'home'; studioActive = view === 'studio';
   if(inline){openArchProject(i,{animate:previous==='architecture'});return;}
@@ -2209,7 +2216,7 @@ document.addEventListener('click', e=>{
     route();return;
   }
   if(cur==='architecture'&&h==='architecture'&&!archOpenCode){
-    $('v-architecture').scrollIntoView({behavior:reduce?'instant':'smooth'});return;
+    $('arch-catalog').scrollIntoView({behavior:reduce?'instant':'smooth'});return;
   }
   if(h === location.hash.slice(1)) return;
   if(dv==='architecture'||dv==='globe'||cur==='globe'){ location.hash=h; return; }

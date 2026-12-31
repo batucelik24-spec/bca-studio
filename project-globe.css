@@ -1,7 +1,8 @@
-/* The standalone view fills the screen. Architecture scrolls into the catalog. */
+/* Keep the standalone scene full screen and fit the smaller one below the heading. */
 :root[data-view=globe]{scrollbar-gutter:auto}
 :root[data-view=globe] body{transition:none}
 :root[data-view=architecture] #globe-stage{touch-action:pan-y pinch-zoom}
+:root[data-view=architecture] .atlas-orb{width:calc(.9 * min(71svh,max(64vw,36svh),81vw))}
 :root[data-view=architecture] #v-globe::after{
   content:"";position:absolute;inset:90% 0 0;pointer-events:none;
   background:linear-gradient(transparent,#000);
