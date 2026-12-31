@@ -1,49 +1,45 @@
-import {makeTerrain} from './globe-terrain.js?v=1';
+import {makeTerrain} from './globe-terrain.js?v=2';
 
 // The markers represent cities (or the state for Torii), not building sites.
-// Turkey's three callouts fan out from the geographic points at globe scale.
 const places = [
   ['Abu Dabi','Abu Dhabi','BAE','UAE',24.45,54.38,['ALJ']],
-  ['Ankara','Ankara','Türkiye','Türkiye',39.93,32.86,['AUL'],-22,6],
-  ['Kahramanmaraş','Kahramanmaraş','Türkiye','Türkiye',37.58,36.94,['ALT'],16,14],
+  ['Ankara','Ankara','Türkiye','Türkiye',39.93,32.86,['AUL']],
+  ['Kahramanmaraş','Kahramanmaraş','Türkiye','Türkiye',37.58,36.94,['ALT']],
   ['Kobe','Kobe','Japonya','Japan',34.69,135.20,['WA']],
   ['New Jersey','New Jersey','ABD','USA',40.1,-74.7,['TOR']],
-  ['Samsun','Samsun','Türkiye','Türkiye',41.29,36.33,['STC','SOC','HUB'],4,-24],
+  ['Samsun','Samsun','Türkiye','Türkiye',41.29,36.33,['STC','SOC','HUB']],
   ['Taşkent','Tashkent','Özbekistan','Uzbekistan',41.31,69.28,['OPR','TAS']]
 ];
 const rad=Math.PI/180, clamp=(x,min,max)=>Math.max(min,Math.min(x,max));
-const shape=(tag,svg)=>{
-  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
-  svg.append(el);
-  return el;
-};
-
 export function createGlobe(stage,{projects,portfolioMedia,fp}){
   const en=document.documentElement.lang==='en';
-  const cities=places.map(([tr,eng,ct,ce,lat,lon,ids,dx=0,dy=0])=>({
-    label:en?eng+', '+ce:tr+', '+ct, lat:lat*rad, lon:lon*rad, dx, dy,
+  const cities=places.map(([tr,eng,ct,ce,lat,lon,ids])=>({
+    label:en?eng+', '+ce:tr+', '+ct, lat:lat*rad, lon:lon*rad, site:{x:0,y:0,z:0,heat:0},
     works:ids.map(code=>projects.find(p=>p.code===code&&!p.hidden)).filter(Boolean)
   })).filter(city=>city.works.length);
+  const sites=cities.map(city=>city.site);
   const motion=matchMedia('(prefers-reduced-motion:reduce)');
   const compact=matchMedia('(max-width:700px),(max-height:480px)');
   const $=selector=>stage.querySelector(selector);
   stage.parentNode.setAttribute('aria-label',en?'Project globe':'Proje küresi');
   stage.innerHTML=`
-    <div class="atlas-orb"><canvas aria-hidden="true"></canvas></div>
-    <svg class="atlas-lines" aria-hidden="true"></svg>
+    <div class="atlas-orb" aria-hidden="true">
+      <canvas></canvas><canvas class="atlas-echo"></canvas>
+    </div>
     <div class="atlas-pins"></div>
     <section class="atlas-pop" aria-live="polite" hidden></section>`;
-  const orb=$('.atlas-orb'),canvas=$('canvas'),lines=$('.atlas-lines'),pop=$('.atlas-pop');
+  const orb=$('.atlas-orb'),canvas=$('canvas'),echo=$('.atlas-echo'),pop=$('.atlas-pop');
+  const reflection=echo.getContext('2d');
   const code=new URLSearchParams(location.search).get('place');
   const origin=cities.find(city=>city.works.some(p=>p.code===code));
-  const home=origin?{lat:origin.lat,lon:origin.lon}:{lat:22*rad,lon:74*rad};
+  const home=origin?{lat:origin.lat,lon:origin.lon}:{lat:11*rad,lon:-45*rad};
   let lat=home.lat,lon=home.lon,zoom=1,targetZoom=1,target=null;
   let width,height,cx,cy,size,terrain,running=false,frame=0,last=0,hold=0;
-  let selected=null,press=null,speed=0,leaveTimer,idleTimer,dirty=true;
+  let selected=null,region=[],press=null,speed=0,leaveTimer,pointer=null,dirty=true;
   const texture=new Image();
   texture.src=new URL('globe-relief.png',import.meta.url).href;
   texture.decode().then(()=>{
-    terrain=makeTerrain(canvas,texture);
+    terrain=makeTerrain(canvas,texture,sites);
     if(running)measure();
   }).catch(error=>{
     console.error('Globe unavailable',error);
@@ -62,11 +58,6 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
       if(city.links.length===1)city.links[0].click();
       else city.links[0].focus({preventScroll:true});
     };
-    if(city.dx||city.dy){
-      city.line=shape('line',lines);
-      city.anchor=shape('circle',lines);
-      city.anchor.setAttribute('r','1.65');
-    }
     city.links=city.works.map(p=>{
       const link=document.createElement('a'),img=new Image();
       link.className='atlas-choice';
@@ -79,44 +70,53 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
       return link;
     });
   }
-  function opacity(city,value){
-    const level=String(Math.round(value*100)/100);
-    if(city.dot.style.opacity===level)return;
-    city.dot.style.opacity=level;
-    if(city.line)city.line.style.opacity=city.anchor.style.opacity=level;
-  }
-  // Nothing is drawn over the idle globe. A tap briefly reveals nearby work
-  // on touchscreens, where there is no hovering pointer.
+  // The region itself warms up. Keep the keyboard targets transparent.
   function reveal(at=null){
+    pointer=at;wake();
+  }
+  function heatSpots(dt){
+    let changing=false;
     for(const city of cities){
-      const d=at?Math.hypot(at.x-city.x,at.y-city.y):Infinity;
-      const near=at?.touch?1:clamp((Math.min(172,size*.30)-d)/75,0,1);
-      opacity(city,city.visible?(city===selected?1:near*city.fade):0);
+      const d=pointer?Math.hypot(pointer.x-city.x,pointer.y-city.y):Infinity;
+      const goal=city===selected?1:city.visible?clamp(1-d/76,0,.72):0;
+      const site=city.site;
+      if(site.heat===goal)continue;
+      site.heat=motion.matches||Math.abs(goal-site.heat)<.006?goal:
+        site.heat+(goal-site.heat)*(1-Math.exp(-dt/100));
+      dirty=true;changing=true;
     }
-    clearTimeout(idleTimer);
-    if(at)idleTimer=setTimeout(()=>reveal(),at.touch?3800:1800);
+    return changing;
   }
   function close(){
     keep();
     if(selected){
-      selected.dot.classList.remove('active');
       selected.dot.setAttribute('aria-expanded','false');
-      selected=null;pop.hidden=true;
+      selected=null;region=[];pop.hidden=true;
       hold=performance.now()+720;
       stage.dataset.over='';
     }
-    reveal();wake();
+    reveal();
   }
-  function preview(city){
+  function preview(city,nearby=false){
     keep();
-    if(selected===city)return;
-    if(selected)close();
+    if(selected===city&&(!target||region.length===1))return;
+    if(selected)selected.dot.setAttribute('aria-expanded','false');
     selected=city;speed=0;
-    city.dot.classList.add('active');
     city.dot.setAttribute('aria-expanded','true');
-    pop.classList.toggle('multiple',city.links.length>1);
-    pop.setAttribute('aria-label',city.label);
-    pop.replaceChildren(...city.links);
+    // Keep the images in place while the pointer crosses nearby cities.
+    if(nearby&&region.includes(city)){reveal();return}
+    region=[city];
+    if(nearby)for(const other of cities){
+      if(other===city||!other.visible)continue;
+      const d=Math.hypot(other.x-city.x,other.y-city.y);
+      const a=city.site,b=other.site;
+      if(d<26&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.09)region.push(other);
+    }
+    const links=region.flatMap(item=>item.links);
+    pop.classList.toggle('multiple',links.length>1);
+    pop.classList.toggle('cluster',links.length>3);
+    pop.setAttribute('aria-label',region.map(item=>item.label).join(' · '));
+    pop.replaceChildren(...links);
     pop.hidden=false;placePreview();reveal();
   }
   function placePreview(){
@@ -130,6 +130,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     }
     // Pick the side that leaves neighbouring locations reachable.
     const spots=[[x+38,y-h/2],[x-w-38,y-h/2],[x-w/2,y+38],[x-w/2,y-h-38]];
+    if(x<cx)[spots[0],spots[1]]=[spots[1],spots[0]];
     let best=Infinity;
     for(const [px,py] of spots){
       const l=clamp(px,14,width-w-14),t=clamp(py,14,height-h-14);
@@ -154,9 +155,15 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   function measure(){
     if(!running)return;
     width=stage.clientWidth;height=stage.clientHeight;
-    cx=width/2;cy=height/2;
+    cx=width/2;cy=orb.offsetTop;
     size=orb.offsetWidth;
-    if(size>0)terrain?.resize(size);
+    if(size>0&&terrain){
+      terrain.resize(size);
+      // Only copy the visible upper section, from the same rendered frame.
+      const w=Math.min(1050,canvas.width);
+      const h=Math.min(w,Math.max(1,Math.ceil(w*((height-cy)/.75-size*.58)/(size*1.96))));
+      if(echo.width!==w||echo.height!==h){echo.width=w;echo.height=h}
+    }
     dirty=true;wake();
   }
   const resize=new ResizeObserver(measure);
@@ -167,20 +174,11 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     for(const city of cities){
       const dx=city.lon-lon,c=Math.cos(city.lat),s=Math.sin(city.lat);
       const z=c*Math.cos(dx),depth=sin*s+cos*z;
-      const ax=cx+radius*c*Math.sin(dx),ay=cy-radius*(cos*s-sin*z);
-      const fan=clamp(1.22-.22*zoom,.50,1);
-      city.x=ax+city.dx*fan;city.y=ay+city.dy*fan;
+      const site=city.site;
+      site.x=c*Math.sin(dx);site.y=cos*s-sin*z;site.z=depth;
+      city.x=cx+radius*site.x;city.y=cy-radius*site.y;
       city.visible=depth>.07&&city.x>9&&city.x<width-9&&city.y>10&&city.y<height-10;
-      city.fade=clamp((depth-.05)/.17,0,1);
-      if(!city.visible)opacity(city,0);
-      else if(city===selected)opacity(city,city.fade);
-
       city.dot.style.transform=`translate3d(${city.x-18}px,${city.y-18}px,0)`;
-      if(city.line){
-        city.line.setAttribute('x1',ax);city.line.setAttribute('y1',ay);
-        city.line.setAttribute('x2',city.x);city.line.setAttribute('y2',city.y);
-        city.anchor.setAttribute('cx',ax);city.anchor.setAttribute('cy',ay);
-      }
     }
   }
   function wake(){
@@ -201,7 +199,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
       dirty=true;
     }else if(turning){
       if(Math.abs(speed)>.000005){lon+=speed*dt;speed*=Math.exp(-dt/210);dirty=true}
-      else if(time>hold){lon-=dt*.000050;dirty=true}
+      else if(time>hold){lon+=dt*.000050;dirty=true}
     }
     if(zoom!==targetZoom){
       zoom+=(targetZoom-zoom)*smooth;
@@ -209,11 +207,19 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
       orb.style.setProperty('--zoom',zoom);
       dirty=true;
     }
+    if(dirty&&size){project();placePreview()}
+    const heating=heatSpots(dt);
     if(dirty&&size){
-      if(terrain){terrain.render(lat,lon);orb.classList.add('ready')}
-      project();placePreview();dirty=false;
+      if(terrain){
+        terrain.render(lat,lon,sites);
+        if(cy+size*zoom*.63<height){
+          reflection.drawImage(canvas,0,0,canvas.width,canvas.width*echo.height/echo.width,0,0,echo.width,echo.height);
+        }
+        orb.classList.add('ready');
+      }
+      dirty=false;
     }
-    if(turning||target||zoom!==targetZoom)wake();
+    if(turning||target||heating||zoom!==targetZoom)wake();
   }
   function reset(){
     close();speed=0;
@@ -223,7 +229,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   const point=e=>({x:e.clientX,y:e.clientY});
   const inside=({x,y})=>Math.hypot(x-cx,y-cy)<size*zoom/2.08;
   function nearest({x,y},touch){
-    let found=null,dist=touch?24:29;
+    let found=null,dist=touch?23:Math.min(26,14+size*zoom*.014);
     for(const city of cities){
       if(!city.visible)continue;
       const d=Math.hypot(city.x-x,city.y-y);
@@ -261,7 +267,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     if(e.pointerType==='touch'||pop.contains(e.target)||target||!terrain)return;
     const city=nearest(p,false);
     stage.dataset.over=city?'pin':inside(p)?'earth':'';
-    if(city)preview(city);else away();
+    if(city)preview(city,true);else away();
     reveal(p);
   });
   function finish(e){
@@ -270,10 +276,8 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     press=null;stage.dataset.over='';
     if(motion.matches||e.timeStamp-time>100)speed=0;
     if(!drag&&e.type==='pointerup'){
-      if(!city){
-        close();
-        if(touch)reveal({...point(e),touch:true});
-      }else if(touch&&selected!==city)preview(city);
+      if(!city)close();
+      else if(touch&&selected!==city)preview(city,true);
       else {preview(city);city.links[0].click()}
     }
     hold=performance.now()+1800;wake();

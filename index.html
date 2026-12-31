@@ -1960,10 +1960,10 @@ async function showGlobe(){
   if(!globe){
     if(!$('globe-style')){
       const style=document.createElement('link');
-      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=1';
+      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=2';
       document.head.append(style);
     }
-    const {createGlobe}=await import('./project-globe.js?v=1');
+    const {createGlobe}=await import('./project-globe.js?v=2');
     globe ??= createGlobe($('globe-stage'), {projects:PROJECTS, portfolioMedia, fp});
   }
   if(DOC.dataset.view==='globe') globe.start();
