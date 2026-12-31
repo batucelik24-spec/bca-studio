@@ -52,10 +52,12 @@ const fragment=`
 
 // A fixed seed and equal-area sampling attach every grain to the terrain.
 // Encode coast strength, a random sparkle and the local slope once at load.
-function pointField(T,source){
+// Keep the entering points moving while sampling the elevation map.
+const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+async function pointField(T,source){
   const map=document.createElement('canvas');
   const w=map.width=source.width,h=map.height=source.height;
-  const ctx=map.getContext('2d');
+  const ctx=map.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(source,0,0);
   const data=ctx.getImageData(0,0,w,h).data;
   map.width=map.height=0;
@@ -65,7 +67,9 @@ function pointField(T,source){
   const xyz=new Float32Array(capacity*3),grain=new Float32Array(capacity*4);
   let seed=87271,k=0;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+  let batch=performance.now();
   for(let i=0;i<count;i++){
+    if((i&16383)===0&&performance.now()-batch>10){await nextFrame();batch=performance.now()}
     const y=2*rand()-1,u=rand(),v=.5-Math.asin(y)/Math.PI;
     const x=Math.floor(w*u),row=Math.floor(h*v);
     const j=4*(row*w+x),a=data[j]/255;
@@ -161,11 +165,12 @@ const dustFragment=`
   }
 `;
 
-export function makeTerrain(canvas,source,sites){
+export async function makeTerrain(canvas,source,sites){
   const T=window.THREE;
   const opts={alpha:false,antialias:true,powerPreference:'low-power'};
   const context=T&&(canvas.getContext('webgl2',opts)||canvas.getContext('webgl',opts));
   if(!context)return softwareTerrain(canvas,source);
+  await nextFrame();
   const renderer=new T.WebGLRenderer({canvas,context,...opts});
   const tex=new T.Texture(source);
   tex.wrapS=T.RepeatWrapping;
@@ -212,7 +217,8 @@ export function makeTerrain(canvas,source,sites){
     vertexShader:dustVertex,fragmentShader:dustFragment,
     depthWrite:false,transparent:true,blending:T.AdditiveBlending
   });
-  globe.add(new T.Points(pointField(T,source),dust));
+  await nextFrame();
+  globe.add(new T.Points(await pointField(T,source),dust));
   return {
     resize(size,span){
       const density=Math.min(Math.max(1.5,devicePixelRatio||1),2);
@@ -238,17 +244,19 @@ export function makeTerrain(canvas,source,sites){
 
 // CPU fallback. Anchor each grain to its elevation on the globe and distribute
 // its light across adjacent pixels so slow rotation stays smooth.
-function softwareTerrain(canvas,source){
+async function softwareTerrain(canvas,source){
   const ctx=canvas.getContext('2d');
   const map=document.createElement('canvas'),w=map.width=source.width,h=map.height=source.height;
-  const reader=map.getContext('2d');
+  const reader=map.getContext('2d',{willReadFrequently:true});
   reader.drawImage(source,0,0);
   const dem=reader.getImageData(0,0,w,h).data;
   map.width=map.height=0;
   let seed=131,count=0,size,width,reach,frame,lights,rim;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
   let points=new Float32Array(1100000*4);
+  let batch=performance.now();
   for(let i=0;i<1100000;i++){
+    if((i&16383)===0&&performance.now()-batch>10){await nextFrame();batch=performance.now()}
     const u=rand(),y=2*rand()-1;
     const row=Math.floor((.5-Math.asin(y)/Math.PI)*h),col=Math.floor(w*u);
     const k=(row*w+col)*4,a=dem[k];

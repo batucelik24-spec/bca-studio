@@ -1,12 +1,35 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>BCA Studio — Batuhan Çelik Architecture &amp; Studio</title>
-<script>if(['#globe','#architecture'].includes(location.hash))document.documentElement.dataset.view=location.hash.slice(1);</script>
+<script>
+// Start the independent globe downloads together, before the rest of the portfolio.
+const globeModule='./project-globe.js?v=9';
+let relief;
+function warmGlobe(){
+  if(relief)return;
+  for(const href of [globeModule,'./globe-terrain.js?v=5','./globe-orbits.js?v=4']){
+    const link=document.createElement('link');
+    link.rel='modulepreload';link.href=href;
+    document.head.append(link);
+  }
+  relief=new Image();
+  relief.decoding='async';
+  relief.fetchPriority=['#architecture','#globe'].includes(location.hash)?'high':'low';
+  relief.src='globe-relief.png';
+}
+if(['#globe','#architecture'].includes(location.hash)){
+  document.documentElement.dataset.view=location.hash.slice(1);
+  warmGlobe();
+}
+</script>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<link rel="stylesheet" href="project-globe.css?v=9">
 <style>
 :root:is([data-view=globe],[data-view=architecture]){background:#000}
 :root[data-view=globe] body{background:#000}
 :root:is([data-view=globe],[data-view=architecture]) #v-home,:root[data-view=globe] body>footer{display:none}
 /* Reserve space before measuring inline projects, including deep links. */
 #v-globe{position:relative;isolation:isolate;height:78vh;height:clamp(59svh,79vw,78svh);overflow:hidden;background:#000;color:#fff}
+#arch-catalog:has(#filters:empty){visibility:hidden}
 #arch-catalog{scroll-margin-top:calc(72px + env(safe-area-inset-top,0px))}
 @media(min-width:980px) and (min-aspect-ratio:6/5){
   #v-architecture .page-head{position:relative;z-index:1;pointer-events:none}
@@ -809,8 +832,98 @@ html{overflow-wrap:break-word}
     <div class="page-head"><h1>Mimarlık</h1></div>
   </div>
   <section id="v-globe" hidden>
-    <div id="globe-stage" translate="no"></div>
+    <div id="globe-stage" translate="no"><canvas id="globe-entry" aria-hidden="true" hidden></canvas></div>
   </section>
+  <script>
+  // This first layer can paint while the page scripts and elevation map are in flight.
+  const globeEntry=(()=>{
+    const canvas=document.getElementById('globe-entry'),stage=canvas.parentElement;
+    const motion=matchMedia('(prefers-reduced-motion: reduce)');
+    let ctx,points,raf=0,started=null,fadeAt=null;
+    function seedField(){
+      let seed=47853;
+      const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+      const count=innerWidth<760?5200:12800;
+      // 192 x 96 land bits sampled from globe-relief.png (red >= 32).
+      // Keep the first coastline independent of any network or graphics context.
+      const mask=atob('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AEAAAAAAAAAAAAAAAAAAAAAAABA/v////8AAAAAAAAAAAAAAAAAAAAAAADg/+P//z8AwD8AAAAAHAAAAAAAAAAAABCUfvz//x8AgAsAAAAAwAAAAAAAAAAAAAygP/j//z8AAAAAgAEA/g8AAAAAAAAAwANoOgD8/x8AAAAAYADA/w8AAAAAAAAA4P8s/wD8/w8AAAAAMGD8//8fGAAAAPwPQP5h/g/4/w8AAPgAAPD//////x8AAf/////xjR/w/wMAAP8f+H//////////H/7/////D374PwAAgP+/////////////jP//////Dz7wB/AAwOf3////////////AP////9/ABzgAwAA+Pv///////////9/AP////8/gAPAAQAA+Pn//////////88PADzg//8/gCcAAAAA+OH/////////f2MAABgA////gH8AAABggPn/////////A3gAAAAA/v//x/8AAABgYPj/////////ATgAAAAA+P//z/8DAADY+P//////////BxgAAAAA8P////8DAADA/f//////////FwgAAAAA8P///x8CAAAA////////////FwAAAAAA4P///T8GAADA////////////BwAAAAAAwP///38AAACA///28///////AwAAAAAAwP///ycAAACAf3/g+f//////GQAAAAAAwP///wMAAAD4w3zG8/////8/GAAAAAAAwP///wEAAAD4EN3/8/////8fCAAAAAAAwP///wAAAAD4ANn/4////38YDAAAAAAAgP//fwAAAABwP4D///////8YBgAAAAAAAP//fwAAAADwPwD4///////AAwAAAAAAAP7/HwAAAAD4fwj4//////9gAAAAAAAAAPz/HwAAAAD4//////////8BAAAAAAAAAPgfEAAAAAD8////+/////8BAAAAAAAAAOgPEAAAAAD+///78/////8AAAAAAAAAANAPAAAAAAD////3p/////8AAAAAAAAAAIAPAAAAAID////3/+D//z8BAAAAAAAAAAAPQAAAAID////v/+B//g8AAAAAAAAAAAAfAQYAAID////vf4A//AEAAAAAAAAAAAD+AQAAAID////fP4Af/AEBAAAAAAAAAADwBwAAAID///+fD4AH8AMBAAAAAAAAAACADwAAAID/////AwAH8AMAAAAAAAAAAAAABAAAAID///9/AAAHkAMAAAAAAAAAAAAADH8AAAD/////BwADAAECAAAAAAAAAAAA2P8AAAD+////BwAAAAAEAAAAAAAAAAAAgP8BAAD8////AwAAIEAEAAAAAAAAAAAAgP8PAAAY+P//AwAASGAAAAAAAAAAAAAAwP8fAAAA4P//AQAAcHAAAAAAAAAAAAAA4P8fAAAA4P9/AAAAcHwAAAAAAAAAAAAA4P9/AAAA4P89AAAA4DxBAAAAAAAAAAAA4P//BwAA4P8/AAAAwLiBDwAAAAAAAAAA4P//DwAAwP8fAAAAgAABPgAAAAAAAAAA4P//HwAAgP8fAAAAAAIAfAAAAAAAAAAAwP//HwAAgP8fAAAAAAgAWAAAAAAAAAAAwP//HwAAgP8/AAAAAAAAAAAAAAAAAAAAgP//DwAAgP8/AAAAAADAAAAAAAAAAAAAgP//BwAAgP8/BgAAAADoEQAAAAAAAAAAAP//BwAAwP8fBwAAAAD8OQAAAAAAAAAAAPz/BwAAwP+PAwAAAAD+PwAAAAAAAAAAAPz/BwAAgP+HAwAAAAD/fwAAAAAAAAAAAPz/AwAAgP+HAwAAAOD//wAAAAAAAAAAAPz/AAAAAP+HAwAAAOD//wEAAAAAAAAAAPx/AAAAAP8DAQAAAOD//wMAAAAAAAAAAPw/AAAAAP8BAAAAAOD//wMAAAAAAAAAAPw/AAAAAP4BAAAAAOD//wMAAAAAAAAAAPwfAAAAAP4AAAAAAOD//wMAAAAAAAAAAPwPAAAAAHwAAAAAAMAH/wEAAAAAAAAAAP4HAAAAAAQAAAAAAMAA/gEAAAAAAAAAAP4DAAAAAAAAAAAAAAAA/AAAAAAAAAAAAP4BAAAAAAAAAAAAAAAAcABgAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAgAAAAAAAAAD4AAAAAAAAAAAAAAAAAYAAYAAAAAAAAAB4AAAAAAAAAAAAAAAAAAAAOAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAGAAAAAAAAAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAOADA/z/uDwAAAAAAAAAAADAAAAAAAADA/x/8/////wEAAAAAAAAAAHwAAAAA/J///9////////8BAAAAAAAAAPQAAAD+//////////////8HAAAA8AD+/38AAID///////////////8BAAD8/////z8AAP///////////////38AAPD//////wHA4P////////////////8AAIL/////fwTgwf///////////////z8AAMD//////x94/v///////////////38AAP////////////////////////////8f////////////////////////////////////////////////////////////////////////////////////////////////');
+      const land=i=>(mask.charCodeAt(i>>3)>>(i&7))&1;
+      points=new Float32Array(count*6);
+      for(let i=0;i<points.length;i+=6){
+        const y=2*rand()-1,u=rand(),angle=(u-.5)*Math.PI*2,r=Math.sqrt(1-y*y);
+        const cell=Math.floor((.5-Math.asin(y)/Math.PI)*96)*192+Math.floor(192*u);
+        const terrain=land(cell),edge=terrain&&(!land(cell-1)||!land(cell+1)||!land(cell-192)||!land(cell+192));
+        points[i]=r*Math.sin(angle);points[i+1]=y;points[i+2]=r*Math.cos(angle);
+        points[i+3]=rand();points[i+4]=rand();
+        points[i+5]=edge ? .96 : terrain ? .32+.63*rand()**2:.065+.74*rand()**8;
+      }
+    }
+    function stop(){
+      cancelAnimationFrame(raf);
+      started=fadeAt=null;
+      canvas.hidden=true;
+      stage.classList.remove('entering');
+    }
+    function draw(now){
+      if(motion.matches||stage.parentElement.hidden||fadeAt!==null&&now-fadeAt>430){stop();return}
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      if(!w||!h){raf=requestAnimationFrame(draw);return}
+      const ratio=Math.min(1.75,devicePixelRatio||1,2400/w);
+      const width=Math.round(w*ratio),height=Math.round(h*ratio);
+      if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+      const time=Math.max(0,(now-started)*.001),r=height/2.11;
+      const spin=-Math.PI/4-.15*Math.exp(-1.4*time)+.029*Math.sin(.87*time);
+      const c=Math.cos(spin),s=Math.sin(spin),lat=11*Math.PI/180,ct=Math.cos(lat),st=Math.sin(lat);
+      const spread=Math.min(3.6,width/height*1.3);
+      ctx.clearRect(0,0,width,height);
+      ctx.fillStyle='#f5f5fa';
+      for(let i=0;i<points.length;i+=6){
+        const x=points[i]*c-points[i+2]*s,depth=points[i+2]*c+points[i]*s;
+        const y=ct*points[i+1]-st*depth,z=ct*depth+st*points[i+1];
+        const speed=points[i+3],jitter=points[i+4],light=points[i+5];
+        const t=Math.max(0,1-time/(1.05+.9*speed));
+        const drift=t*t+.003*(1+Math.sin(time*1.5+speed*6));
+        const wave=Math.sin(6*y+1.5*x+.6*time);
+        const lane=Math.tanh(3*x+.75*wave+1.3*(jitter-.5));
+        const dx=spread*lane*(.09+.75*speed)*drift;
+        const dy=(.23*wave+.6*(jitter-.5)-.43*y)*drift;
+        const u=width/2+(x+dx)*r,v=height/2-(y+dy)*r;
+        if(u<0||u>width||v<0||v>height)continue;
+        const size=ratio*(.87+.92*light);
+        const brightness=(light+.20*t)*(.87+.16*x+.13*y);
+        ctx.globalAlpha=Math.min(1,brightness)*(z<0 ? .12+.27*t : 1);
+        ctx.fillRect(u,v,size,size);
+      }
+      raf=requestAnimationFrame(draw);
+    }
+    function start(){
+      warmGlobe();
+      if(motion.matches||started!==null&&fadeAt===null)return;
+      stop();
+      ctx=canvas.getContext('2d');
+      if(!ctx)return;
+      if(!points)seedField();
+      stage.style.visibility='';
+      stage.classList.add('entering');
+      canvas.hidden=false;
+      started=performance.now();
+      draw(started);
+    }
+    // Continue the inward motion with the actual terrain grains on their first frame.
+    function handoff(){
+      if(started===null||fadeAt!==null)return 0;
+      fadeAt=performance.now();
+      stage.classList.remove('entering');
+      return .22+.48*Math.max(0,1-(fadeAt-started)/1900)**2;
+    }
+    if(['architecture','globe'].includes(document.documentElement.dataset.view)){
+      document.getElementById('v-architecture').hidden=false;
+      stage.parentElement.hidden=false;
+      start();
+    }
+    return {start,stop,handoff};
+  })();
+  </script>
   <div class="wrap" id="arch-catalog">
     <div class="toolbar">
       <div class="arch-tools">
@@ -2030,21 +2143,18 @@ let projCtx = 'p';
 let globe,globeVisible=false;
 async function showGlobe(){
   if(!globe){
-    if(!$('globe-style')){
-      const style=document.createElement('link');
-      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=8';
-      document.head.append(style);
-    }
-    const {createGlobe}=await import('./project-globe.js?v=8');
-    globe ??= createGlobe($('globe-stage'), {projects:PROJECTS, portfolioMedia, fp});
+    warmGlobe();
+    const {createGlobe}=await import(globeModule);
+    globe ??= createGlobe($('globe-stage'), {projects:PROJECTS,portfolioMedia,fp,texture:relief,entry:globeEntry});
   }
   if(globeVisible&&!$('v-globe').hidden)globe.start();
 }
 // Leave the renderer idle while browsing the portfolio below the globe.
 const globeObserver=new IntersectionObserver(([entry])=>{
   globeVisible=entry.isIntersecting;
-  if(!globeVisible||$('v-globe').hidden){globe?.stop();return}
+  if(!globeVisible||$('v-globe').hidden){globeEntry.stop();globe?.stop();return}
   showGlobe().catch(error=>{
+    globeEntry.stop();
     console.error(error);
     if(DOC.dataset.view==='architecture')$('v-globe').hidden=true;
     else $('globe-stage').textContent=DOC.lang==='en'?'Unable to load the atlas. Please reload the page.':'Atlas yüklenemedi. Lütfen sayfayı yenileyin.';
@@ -2065,6 +2175,8 @@ function route(){
   $('v-architecture').hidden=view!=='architecture'&&view!=='globe';
   $('v-globe').hidden=$('v-architecture').hidden;
   DOC.dataset.view = view;
+  if($('v-globe').hidden||inline)globeEntry.stop();
+  else if(previous!==view)globeEntry.start();
   homeActive = view === 'home'; studioActive = view === 'studio';
   if(inline){openArchProject(i,{animate:previous==='architecture'});return;}
   if(view==='architecture'){
@@ -2080,6 +2192,14 @@ function route(){
   else if(h === 'home') scrollTo({top:0, behavior: reduce ? 'auto' : 'smooth'});
 }
 addEventListener('hashchange', route); route();
+for(const link of document.querySelectorAll('a[href="#architecture"]')){
+  link.addEventListener('pointerenter',warmGlobe,{once:true});
+  link.addEventListener('focus',warmGlobe,{once:true});
+}
+if(homeActive&&!navigator.connection?.saveData){
+  if(window.requestIdleCallback)requestIdleCallback(warmGlobe,{timeout:2400});
+  else setTimeout(warmGlobe,1200);
+}
 
 /* editor preview: lays a draft over the built-in content and redraws the visible page in place */
 SITE.refresh = function(content){
@@ -2385,6 +2505,11 @@ new IntersectionObserver(es=>{ stageVisible = es[0].isIntersecting; }).observe(s
 
 /* ---------- three.js ---------- */
 if(!window.THREE){ return; }
+const loaded = [];
+// Direct Architecture visits don't need the two other stages or their images.
+function initParticleStages(){
+if(!homeActive&&!studioActive)return;
+removeEventListener('hashchange',initParticleStages);
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,isPhone ? 1.25 : 2));
@@ -2602,7 +2727,6 @@ function renderFreeParticles(){
 }
 
 /* images: textures + pixel data for particle colours */
-const loaded = [];
 function loadImage(i){
   return new Promise(res=>{
     const im = new Image();
@@ -2742,6 +2866,9 @@ function frame(){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+}
+addEventListener('hashchange',initParticleStages);
+initParticleStages();
 
 /* Reference-led, actual XYZ model previews. A single renderer is reused across cards. */
 (function hologram(){

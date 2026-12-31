@@ -1,4 +1,4 @@
-import {makeTerrain} from './globe-terrain.js?v=4';
+import {makeTerrain} from './globe-terrain.js?v=5';
 import {makeSky} from './globe-orbits.js?v=4';
 
 // The markers represent cities (or the state for Torii), not building sites.
@@ -12,7 +12,7 @@ const places = [
   ['Taşkent','Tashkent','Özbekistan','Uzbekistan',41.31,69.28,['OPR','TAS']]
 ];
 const rad=Math.PI/180, clamp=(x,min,max)=>Math.max(min,Math.min(x,max));
-export function createGlobe(stage,{projects,portfolioMedia,fp}){
+export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
   const en=document.documentElement.lang==='en';
   const cities=places.map(([tr,eng,ct,ce,lat,lon,ids])=>({
     label:en?eng+', '+ce:tr+', '+ct, lat:lat*rad, lon:lon*rad, site:{x:0,y:0,z:0,heat:0},
@@ -23,31 +23,39 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   const compact=matchMedia('(max-width:700px),(max-height:480px)');
   const $=selector=>stage.querySelector(selector);
   stage.parentNode.setAttribute('aria-label',en?'Project globe':'Proje küresi');
-  stage.innerHTML=`
+  stage.insertAdjacentHTML('afterbegin',`
     <div class="atlas-orb" aria-hidden="true">
       <canvas></canvas><canvas class="atlas-echo"></canvas><canvas class="atlas-sky"></canvas>
     </div>
     <svg class="atlas-leader" aria-hidden="true"><path pathLength="1"/></svg>
     <div class="atlas-pins"></div>
-    <section class="atlas-pop" aria-live="polite" hidden></section>`;
+    <section class="atlas-pop" aria-live="polite" hidden></section>`);
   const orb=$('.atlas-orb'),canvas=$('canvas'),echo=$('.atlas-echo'),pop=$('.atlas-pop');
   const leader=$('.atlas-leader path');
   let activeLink=null;
   const reflection=echo.getContext('2d');
   const sky=makeSky($('.atlas-sky'),sites);
-  let seconds=0,scatter=0,cohesion=1;
+  let seconds=0,scatter=0,arrival=0,cohesion=1;
+  function setCohesion(value){
+    const t=clamp((value-.05)/.36,0,1);
+    const next=1-t*t*(3-2*t);
+    if(next!==cohesion){
+      cohesion=next;
+      orb.style.setProperty('--cohesion',cohesion);
+    }
+  }
   const code=new URLSearchParams(location.search).get('place');
   const origin=cities.find(city=>city.works.some(p=>p.code===code));
   const home=origin?{lat:origin.lat,lon:origin.lon}:{lat:11*rad,lon:-45*rad};
   let lat=home.lat,lon=home.lon,zoom=1,targetZoom=1,target=null;
   let width,height,cx,cy,size,terrain,running=false,frame=0,last=0,hold=0;
   let selected=null,region=[],press=null,speed=0,leaveTimer,pointer=null,dirty=true;
-  const texture=new Image();
-  texture.src=new URL('globe-relief.png',import.meta.url).href;
-  texture.decode().then(()=>{
-    terrain=makeTerrain(canvas,texture,sites);
+  texture.fetchPriority='high';
+  texture.decode().then(()=>makeTerrain(canvas,texture,sites)).then(model=>{
+    terrain=model;
     if(running)measure();
   }).catch(error=>{
+    entry.stop();
     console.error('Globe unavailable',error);
     if(embedded())stage.parentNode.hidden=true;
     stage.parentNode.setAttribute('aria-label',en?'Globe unavailable':'Küre yüklenemedi');
@@ -219,9 +227,8 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     const progress=embedded()?clamp(scrollY/Math.max(1,height),0,1):0;
     // Use scroll position rather than time so the field reforms on the way back.
     scatter=motion.matches?0:Math.min(1,progress/.78);
-    const t=clamp((scatter-.05)/.36,0,1);
-    cohesion=1-t*t*(3-2*t);
-    orb.style.setProperty('--cohesion',cohesion);
+    if(scatter>0||motion.matches)arrival=0;
+    setCohesion(scatter);
     stage.style.opacity=String((1-progress)**(motion.matches?2:1.65));
     const inert=progress>.22||cohesion<.6;
     if(stage.inert!==inert)stage.inert=inert;
@@ -237,6 +244,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
       const rect=stage.parentNode.getBoundingClientRect();
       stage.style.setProperty('--scene-top',(rect.top+scrollY)+'px');
       stage.style.setProperty('--scene-height',rect.height+'px');
+      stage.classList.add('measured');
     }
     width=stage.clientWidth;height=stage.clientHeight;
     fadeScene();
@@ -303,7 +311,16 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     if((dirty||moving)&&size){
       if(terrain){
         if(moving)seconds+=dt*.001;
-        terrain.render(lat,lon,sites,seconds,scatter,cohesion);
+        // Meet the first light particles at their current spread, then settle
+        // the actual coastline. Scrolling and dragging always take precedence.
+        if(stage.classList.contains('entering')){
+          const amount=entry.handoff();
+          arrival=moving&&!scatter&&!press?Math.sqrt(amount):0;
+        }
+        const spread=Math.max(scatter,arrival*arrival);
+        setCohesion(spread);
+        terrain.render(lat,lon,sites,seconds,spread,cohesion);
+        arrival=Math.max(0,arrival-dt/1370);
         if(cohesion>0)sky.render(lat,lon,seconds,cy*2.11/(size*zoom),motion.matches);
         if(cohesion>0&&cy+size*zoom*.63<height){
           const d=canvas.height;
@@ -350,6 +367,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   stage.onpointerleave=e=>{if(!press&&e.pointerType==='mouse'){away();reveal()}};
   stage.addEventListener('pointerdown',e=>{
     if(!e.isPrimary||e.button!==0||pop.contains(e.target))return;
+    arrival=0;
     const p=point(e),touch=e.pointerType!=='mouse',city=nearest(p,touch);
     if(!inside(p)&&!city){close();return}
     keep();target=null;speed=0;
@@ -416,6 +434,6 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   return {
     dismiss:close,
     start(){running=true;last=0;hold=performance.now()+800;measure();stage.style.visibility=''},
-    stop(){running=false;stage.style.visibility='hidden';press=null;speed=0;cancelAnimationFrame(frame);frame=0;close()}
+    stop(){running=false;arrival=0;stage.style.visibility='hidden';press=null;speed=0;cancelAnimationFrame(frame);frame=0;close()}
   };
 }

@@ -2,13 +2,22 @@
 :root[data-view=globe]{scrollbar-gutter:auto}
 :root[data-view=globe] body{transition:none}
 /* Clip the reflection without making the fixed stage an inner scroll area. */
-:root[data-view=architecture] #globe-stage{
+:root[data-view=architecture] #globe-stage.measured{
   position:fixed;inset:var(--scene-top,0px) 0 auto;height:var(--scene-height,78svh);
   overflow:clip;touch-action:pan-y pinch-zoom;
 }
 #arch-catalog{position:relative}
 #globe-stage[inert]{pointer-events:none}
-:root[data-view=architecture] .atlas-orb{width:calc(.9 * min(71svh,max(64vw,36svh),81vw))}
+#globe-stage{--orb-size:min(71svh,max(64vw,36svh),81vw)}
+:root[data-view=architecture] #globe-stage{--orb-size:calc(.9 * min(71svh,max(64vw,36svh),81vw))}
+/* Leave the wordless entrance visible during the initial English translation. */
+:root.i18n-wait:is([data-view=architecture],[data-view=globe]) body{opacity:1;visibility:hidden}
+#globe-entry{
+  position:absolute;left:0;top:43%;width:100%;height:var(--orb-size);transform:translateY(-50%);
+  visibility:visible;pointer-events:none;opacity:0;transition:opacity .4s ease-out;
+}
+#globe-stage.entering #globe-entry{opacity:1;transition:none}
+#globe-stage.entering .atlas-orb canvas{opacity:0;transition:none}
 :root[data-view=architecture] #globe-stage::after{
   content:"";position:absolute;inset:90% 0 0;pointer-events:none;
   background:linear-gradient(transparent,#000);
@@ -18,7 +27,7 @@
   -webkit-tap-highlight-color:transparent;
 }
 .atlas-orb{
-  position:absolute;left:50%;top:43%;width:min(71svh,max(64vw,36svh),81vw);aspect-ratio:1;
+  position:absolute;left:50%;top:43%;width:var(--orb-size);aspect-ratio:1;
   transform:translate(-50%,-50%) scale(var(--zoom,1));pointer-events:none;
 }
 .atlas-orb canvas{display:block;width:100%;height:100%;opacity:0;transition:opacity .45s}
