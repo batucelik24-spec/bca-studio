@@ -1,4 +1,5 @@
-import {makeTerrain} from './globe-terrain.js?v=2';
+import {makeTerrain} from './globe-terrain.js?v=3';
+import {makeSky} from './globe-orbits.js?v=1';
 
 // The markers represent cities (or the state for Torii), not building sites.
 const places = [
@@ -24,12 +25,14 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   stage.parentNode.setAttribute('aria-label',en?'Project globe':'Proje küresi');
   stage.innerHTML=`
     <div class="atlas-orb" aria-hidden="true">
-      <canvas></canvas><canvas class="atlas-echo"></canvas>
+      <canvas></canvas><canvas class="atlas-echo"></canvas><canvas class="atlas-sky"></canvas>
     </div>
     <div class="atlas-pins"></div>
     <section class="atlas-pop" aria-live="polite" hidden></section>`;
   const orb=$('.atlas-orb'),canvas=$('canvas'),echo=$('.atlas-echo'),pop=$('.atlas-pop');
   const reflection=echo.getContext('2d');
+  const sky=makeSky($('.atlas-sky'),sites);
+  let seconds=0;
   const code=new URLSearchParams(location.search).get('place');
   const origin=cities.find(city=>city.works.some(p=>p.code===code));
   const home=origin?{lat:origin.lat,lon:origin.lon}:{lat:11*rad,lon:-45*rad};
@@ -114,28 +117,51 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
       if(d<26&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.09)region.push(other);
     }
     const links=region.flatMap(item=>item.links);
-    pop.classList.toggle('multiple',links.length>1);
-    pop.classList.toggle('cluster',links.length>3);
     pop.setAttribute('aria-label',region.map(item=>item.label).join(' · '));
     pop.replaceChildren(...links);
-    pop.hidden=false;placePreview();reveal();
+    pop.hidden=false;placePreview();pop.scrollTop=0;reveal();
   }
   function placePreview(){
     if(!selected)return;
-    const w=pop.offsetWidth,h=pop.offsetHeight;
     const {x,y}=target?{x:cx,y:cy}:selected;
-    if(compact.matches){
+    const mobile=compact.matches,n=pop.childElementCount;
+    const gap=mobile?15:18;
+    const box=stage.getBoundingClientRect();
+    const arch=embedded()?stage.closest('main'):null;
+    const reserved=arch?Math.max(arch.querySelector('header').getBoundingClientRect().bottom,
+      arch.querySelector('.page-head h1').getBoundingClientRect().bottom):0;
+    const top=14+Math.max(0,reserved-box.top),bottom=Math.min(height,innerHeight-box.top)-14;
+    // Place one column inside the visible part of the globe, preserving the
+    // clearance between the outline of one image and the next.
+    const room=(bottom-top-(n-1)*gap)/n;
+    const preferred=n===1?(mobile?225:270):n<=3?208:182;
+    const w=Math.floor(Math.min(preferred,Math.max(96,room*1.7),mobile&&n===1?width*.62:width*.5-36));
+    pop.style.width=w+'px';
+    pop.style.setProperty('--gap',gap+'px');
+    pop.style.setProperty('--thumb-max',Math.max(40,Math.floor(room))+'px');
+    // On a short or partially scrolled viewport, leave every link reachable.
+    const scroll=room<40;
+    pop.classList.toggle('scrollable',scroll);
+    const rows=Math.max(1,Math.floor((bottom-top+gap)/(40+gap)));
+    pop.style.maxHeight=scroll?(rows*(40+gap)-gap)+'px':'';
+    const h=pop.clientHeight-(scroll?14:0);
+    if(mobile&&n===1&&Math.max(y-top,bottom-y)>h+32){
       pop.style.left=(width-w)/2+'px';
-      pop.style.top=(y>height*.57?16:height-h-16)+'px';
+      pop.style.top=(y-top>bottom-y?top:bottom-h)+'px';
       return;
     }
     // Pick the side that leaves neighbouring locations reachable.
-    const spots=[[x+38,y-h/2],[x-w-38,y-h/2],[x-w/2,y+38],[x-w/2,y-h-38]];
+    const radius=size*zoom/2.11;
+    const gapRight=mobile?32:clamp(cx+radius+22-x,38,105);
+    const gapLeft=mobile?32:clamp(x-(cx-radius-22),38,105);
+    const spots=[[x+gapRight,y-h/2],[x-w-gapLeft,y-h/2],[x-w/2,y+38],[x-w/2,y-h-38]];
     if(x<cx)[spots[0],spots[1]]=[spots[1],spots[0]];
     let best=Infinity;
     for(const [px,py] of spots){
-      const l=clamp(px,14,width-w-14),t=clamp(py,14,height-h-14);
+      const l=clamp(px,14,width-w-14),t=clamp(py,top,bottom-h);
       let cost=Math.abs(l-px)+Math.abs(t-py);
+      // Prefer the clear space beside the sphere when there is room.
+      if(!mobile)cost+=Math.max(0,radius+w/2-Math.abs(l+w/2-cx))*.75;
       for(const other of cities){
         if(!other.visible)continue;
         if(other.x>l-30&&other.x<l+w+30&&other.y>t-30&&other.y<t+h+30)
@@ -160,6 +186,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     size=orb.offsetWidth;
     if(size>0&&terrain){
       terrain.resize(size);
+      sky.resize(size);
       // Only copy the visible upper section, from the same rendered frame.
       const w=Math.min(1050,canvas.width);
       const h=Math.min(w,Math.max(1,Math.ceil(w*((height-cy)/.75-size*.58)/(size*1.96))));
@@ -188,7 +215,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   function draw(time){
     frame=0;
     if(!running||document.hidden)return;
-    if(terrain?.software&&time-last<40){wake();return}
+    if(time-last<(terrain?.software?40:15)){wake();return}
     const dt=Math.min(80,time-last||16);last=time;
     const smooth=motion.matches?1:1-Math.exp(-dt/100);
     const turning=!motion.matches&&!selected&&!press;
@@ -210,9 +237,12 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     }
     if(dirty&&size){project();placePreview()}
     const heating=heatSpots(dt);
-    if(dirty&&size){
+    const moving=terrain&&!motion.matches;
+    if((dirty||moving)&&size){
       if(terrain){
-        terrain.render(lat,lon,sites);
+        if(moving)seconds+=dt*.001;
+        terrain.render(lat,lon,sites,seconds);
+        sky.render(lat,lon,seconds,cy*2.11/(size*zoom),motion.matches);
         if(cy+size*zoom*.63<height){
           reflection.drawImage(canvas,0,0,canvas.width,canvas.width*echo.height/echo.width,0,0,echo.width,echo.height);
         }
@@ -220,7 +250,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
       }
       dirty=false;
     }
-    if(turning||target||heating||zoom!==targetZoom)wake();
+    if(moving||target||heating||zoom!==targetZoom)wake();
   }
   function reset(){
     close();speed=0;
@@ -242,8 +272,15 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     }
     return found;
   }
-  function away(){
-    if(selected&&!leaveTimer)leaveTimer=setTimeout(close,400);
+  function away(p){
+    if(!selected)return;
+    // Allow a slow diagonal crossing to the first or last thumbnail.
+    if(p&&pointer&&leaveTimer){
+      const l=pop.offsetLeft,t=pop.offsetTop,r=l+pop.offsetWidth,b=t+pop.offsetHeight;
+      const distance=({x,y})=>Math.hypot(x-clamp(x,l,r),y-clamp(y,t,b));
+      if(distance(p)<distance(pointer))keep();
+    }
+    if(!leaveTimer)leaveTimer=setTimeout(close,460);
   }
   function keep(){clearTimeout(leaveTimer);leaveTimer=null}
   pop.onpointerenter=keep;
@@ -273,7 +310,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     if(e.pointerType==='touch'||pop.contains(e.target)||target||!terrain)return;
     const city=nearest(p,false);
     stage.dataset.over=city?'pin':inside(p)?'earth':'';
-    if(city)preview(city,true);else away();
+    if(city)preview(city,true);else away(p);
     reveal(p);
   });
   function finish(e){
@@ -291,6 +328,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,finish);
   stage.ondblclick=e=>{if(!pop.contains(e.target))reset()};
   stage.addEventListener('wheel',e=>{
+    if(pop.contains(e.target)&&pop.classList.contains('scrollable'))return;
     if(embedded()){if(selected)close();return}
     if(pop.contains(e.target)||e.ctrlKey||!inside(point(e)))return;
     e.preventDefault();close();
@@ -311,9 +349,9 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     hold=performance.now()+1800;wake();
   });
   document.addEventListener('visibilitychange',wake);
-  motion.addEventListener('change',wake);
+  motion.addEventListener('change',()=>{dirty=true;wake()});
   return {
-    start(){running=true;hold=performance.now()+1500;measure()},
+    start(){running=true;last=0;hold=performance.now()+1500;measure()},
     stop(){running=false;press=null;speed=0;cancelAnimationFrame(frame);frame=0;close()}
   };
 }

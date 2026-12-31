@@ -1973,10 +1973,10 @@ async function showGlobe(){
   if(!globe){
     if(!$('globe-style')){
       const style=document.createElement('link');
-      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=4';
+      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=5';
       document.head.append(style);
     }
-    const {createGlobe}=await import('./project-globe.js?v=3');
+    const {createGlobe}=await import('./project-globe.js?v=4');
     globe ??= createGlobe($('globe-stage'), {projects:PROJECTS, portfolioMedia, fp});
   }
   if(globeVisible&&!$('v-globe').hidden)globe.start();

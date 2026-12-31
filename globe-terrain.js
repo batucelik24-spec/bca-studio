@@ -87,18 +87,24 @@ function pointField(T,source){
 
 const dustVertex=`
   uniform float scale;
+  uniform float seconds;
   uniform vec4 sites[SITE_COUNT];
   attribute vec4 grain;
   varying vec3 ink;
   void main(){
     vec3 unit=normalize(position);
     vec3 n=normalMatrix*unit;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     if(n.z<0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;ink=vec3(0.);return;}
     float land=step(.06,grain.x);
     float s=grain.y;
     float coast=smoothstep(.12,.29,length(grain.zw))*land;
     vec3 east=normalize(vec3(unit.z,0.,-unit.x));
+    // Gentle tangential motion keeps mountain heights and the coast intact.
+    float wave=dot(unit,vec3(11.,-15.,7.))+s*8.;
+    vec2 drift=vec2(sin(wave+seconds*(.76+.34*s)),cos(1.7*wave-seconds*.82));
+    float amplitude=mix(.0062,.0036,land)*(1.-.58*coast);
+    vec3 displaced=position+amplitude*(east*drift.x+cross(unit,east)*drift.y);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(displaced,1.);
     vec3 facet=normalMatrix*normalize(unit-6.*(grain.z*east+grain.w*cross(unit,east)));
     vec3 sun=normalize(vec3(.78,.68,.20));
     float light=smoothstep(-.78,.96,dot(n,sun));
@@ -117,7 +123,7 @@ const dustVertex=`
       tint=max(tint,1.-smoothstep(.1,1.,dot(delta,delta)/(radius*radius)));
     }
     vec3 warm=vec3(1.,.137+.185*s,.023)*(.62+1.19*s);
-    ink=mix(vec3(shine),warm,tint);
+    ink=mix(vec3(shine),warm,tint)*(1.+.1*drift.y);
     gl_PointSize=max(1.,(diameter+.45*tint)*scale);
   }
 `;
@@ -173,9 +179,9 @@ export function makeTerrain(canvas,source,sites){
   geo.rotateY(-Math.PI/2);
   globe.add(new T.Mesh(geo,material));
   const colors=sites.map(()=>new T.Vector4());
-  const scale={value:1};
+  const scale={value:1},seconds={value:0};
   const dust=new T.ShaderMaterial({
-    defines:{SITE_COUNT:sites.length},uniforms:{scale,sites:{value:colors}},
+    defines:{SITE_COUNT:sites.length},uniforms:{scale,seconds,sites:{value:colors}},
     vertexShader:dustVertex,fragmentShader:dustFragment,
     depthWrite:false,transparent:true,blending:T.AdditiveBlending
   });
@@ -186,7 +192,8 @@ export function makeTerrain(canvas,source,sites){
       if(canvas.width!==pixels)renderer.setSize(pixels,pixels,false);
       scale.value=pixels/(matchMedia('(pointer:coarse)').matches?574:732);
     },
-    render(lat,lon,sites){
+    render(lat,lon,sites,time){
+      seconds.value=time;
       sites.forEach(({x,y,z,heat},i)=>colors[i].set(x,y,z,heat));
       globe.rotation.set(lat,-lon,0,'XYZ');
       renderer.render(scene,cam);
@@ -227,6 +234,8 @@ function softwareTerrain(canvas,source){
     }
   }
   points=points.slice(0,count);
+  // Reuse 256 phases to avoid trigonometry per grain on the CPU.
+  const drift=new Float32Array(256*2);
   return {
     software:true,
     resize(d){
@@ -242,7 +251,11 @@ function softwareTerrain(canvas,source){
         rim[j]=(17+85*sun*sun)*Math.exp(-edge*85);
       }
     },
-    render(lat,lon,sites=[]){
+    render(lat,lon,sites,time){
+      for(let i=0;i<drift.length;i+=2){
+        drift[i]=.0036*Math.sin(i*1.31+time*.92);
+        drift[i+1]=.0036*Math.cos(i*.47+time*.82);
+      }
       const sl=Math.sin(lon),cl=Math.cos(lon),st=Math.sin(lat),ct=Math.cos(lat);
       const r=size/2.11,mid=(size-1)/2,scale=size/840,px=frame.data;
       const stop=count*scale*scale;
@@ -252,7 +265,9 @@ function softwareTerrain(canvas,source){
         const depth=ct*z+st*points[i+1];
         if(depth<=0)continue;
         const x=points[i]*cl-points[i+2]*sl,y=ct*points[i+1]-st*z;
-        const u=mid+x*r,v=mid-y*r,j=(v|0)*size+(u|0),a=u-(u|0),b=v-(v|0);
+        const k=(i>>1)&510;
+        const u=mid+(x+drift[k]*depth)*r,v=mid-(y+drift[k+1]*depth)*r;
+        const j=(v|0)*size+(u|0),a=u-(u|0),b=v-(v|0);
         const sun=Math.max(0,.7*x+.7*y);
         const power=points[i+3]*(29+22*sun+28*sun*sun)*Math.min(1,depth*6);
         lights[j]+=(1-b)*(1-a)*power;
