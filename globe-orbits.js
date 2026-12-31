@@ -46,12 +46,19 @@ export function makeSky(canvas,sites){
       const light=.8+.2*Math.sin(5*p.phase+time*(.53+p.power));
       const alpha=fade*light*p.power*(depth<0 ? .69 : 1);
       if(alpha<.026)continue;
-      const size=scale*p.size*(1+.14*depth);
+      const size=scale*p.size*(1+.14*depth),px=x*radius,py=-y*radius;
       ctx.globalAlpha=alpha;
-      ctx.beginPath();ctx.arc(x*radius,-y*radius,size*.53,0,tau);ctx.fill();
+      // Preserve the area of the smallest specks without building a path
+      // for each of them. Keep the larger glints and their circular halos.
+      if(size<1.2){
+        const side=size*.53*Math.sqrt(Math.PI);
+        ctx.fillRect(px-side/2,py-side/2,side,side);
+      }else{
+        ctx.beginPath();ctx.arc(px,py,size*.53,0,tau);ctx.fill();
+      }
       if(p.power>.61){
         ctx.globalAlpha=alpha*.12;
-        ctx.beginPath();ctx.arc(x*radius,-y*radius,size*1.35,0,tau);ctx.fill();
+        ctx.beginPath();ctx.arc(px,py,size*1.35,0,tau);ctx.fill();
       }
     }
   }

@@ -2,11 +2,11 @@
 <title>BCA Studio — Batuhan Çelik Architecture &amp; Studio</title>
 <script>
 // Start the independent globe downloads together, before the rest of the portfolio.
-const globeModule='./project-globe.js?v=11';
+const globeModule='./project-globe.js?v=12';
 let relief;
 function warmGlobe(){
   if(relief)return;
-  for(const href of [globeModule,'./globe-terrain.js?v=6','./globe-orbits.js?v=4']){
+  for(const href of [globeModule,'./globe-terrain.js?v=7','./globe-orbits.js?v=5']){
     const link=document.createElement('link');
     link.rel='modulepreload';link.href=href;
     document.head.append(link);
@@ -371,7 +371,7 @@ dialog.team-profile{width:min(1048px,calc(100vw - 32px));max-width:none;max-heig
 dialog.team-profile::-webkit-scrollbar{display:none;width:0;height:0}
 dialog.team-profile::backdrop{background:rgba(245,245,247,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 @media (max-width:760px),(hover:none){dialog.team-profile::backdrop{background:rgba(245,245,247,.95);backdrop-filter:none;-webkit-backdrop-filter:none}}
-html.profile-open .band-track{animation-play-state:paused}
+html.profile-open .band-track,.band-track.out-of-view{animation-play-state:paused}
 html{scrollbar-gutter:stable}
 .team-profile-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,2.15fr);gap:16px}
 .team-profile-photo,.team-profile-copy{border:1px solid rgba(0,0,0,.1);border-radius:12px;background:#fff;overflow:hidden}
@@ -718,13 +718,70 @@ html{overflow-wrap:break-word}
 
 
 
-/* Mobile home: scrolling drives the image-to-particle transition. */
-@media(max-width:760px){
- .stage-wrap{height:185svh;position:relative}
- .stage-wrap .stage{position:sticky;top:8px;height:calc(100svh - 16px)}
- .stage .welcome .tap{display:inline}.stage .welcome .hov{display:none}
+/* On touch screens both destinations are visible and tappable from the start. */
+.mobile-about,.mobile-arrow,#mobile-cover{display:none}
+#stage.home-still #scene{background:linear-gradient(#0005,#0004),var(--stage-photo) center/cover no-repeat}
+#stage.home-still .side{opacity:1!important}
+#stage.home-still:has(.welcome:not(.gone)) .stage-logo{color:#181819}
+#home-cloud{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+@media (max-width:760px), (max-width:960px) and (max-height:520px) and (pointer:coarse){
+ .stage-wrap{padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+ .stage-wrap .stage{
+   --bar:clamp(60px,8.2svh,78px);
+   --pad:clamp(17px,5.5vw,28px);
+   background:#fff;color:#181819;display:grid;
+   grid-template-rows:var(--bar) minmax(0,1.12fr) minmax(0,1fr) clamp(48px,6.8svh,68px);
+   height:100svh;height:calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+   min-height:458px;max-height:none;border-radius:0;
+ }
+ #stage #scene,#stage .stage-shade,#stage #welcome,#stage .scroll-cue .track{display:none}
+ #stage .stage-logo{height:31px;top:calc(var(--bar)/2);transform:translate(-50%,-50%);color:#181819}
+ #stage .contact-trigger.on-stage,#stage .lang-switch.on-stage{top:0;height:var(--bar);font-size:13px}
+ #stage .contact-trigger.on-stage{left:8px}
+ #stage .lang-switch.on-stage{right:5px;gap:1px}
+ #stage .lang-switch a{display:grid;place-items:center;min-width:29px;min-height:44px;opacity:.66}
+ #stage .lang-switch a[aria-current]{opacity:1}
+ #stage .side{
+   position:relative;inset:auto;transform:none;max-width:none;min-width:0;
+   flex-direction:row;align-items:center;align-self:stretch;justify-content:space-between;
+   padding:0 var(--pad) var(--pad);border-radius:18px;overflow:hidden;isolation:isolate;
+   opacity:1!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+ }
+ #stage .side.l{grid-row:2;color:white;background:#1e2123}
+ #stage .side.r{grid-row:3;margin-top:10px;color:#181819;background:#f5f5f6}
+ #stage .side strong,#stage .mobile-arrow{align-self:flex-end;position:relative;z-index:2}
+ #stage .side strong{font-size:clamp(33px,10.9vw,53px);letter-spacing:-.038em;line-height:1.04}
+ #stage .side span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #stage .mobile-arrow{display:block;width:clamp(24px,7.3vw,35px);margin-bottom:5px;transition:transform .2s}
+ #stage .side:active .mobile-arrow{transform:translate(3px,-3px)}
+ #stage .side:focus-visible{outline-offset:-4px}
+ #mobile-cover,#mobile-cover img,#stage .side::before,#stage .side #home-cloud{
+   display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none
+ }
+ #mobile-cover img{object-fit:cover}
+ #mobile-cover img+img{animation:home-image-in 1s ease both}
+ @keyframes home-image-in{from{opacity:0}to{opacity:1}}
+ #stage .side::before{content:'';z-index:1;background:linear-gradient(transparent 42%,rgba(0,0,0,.12) 59%,rgba(0,0,0,.68))}
+ #stage .side.r::before{background:linear-gradient(transparent 65%,rgba(245,245,246,.95) 96%)}
+ #stage .side #home-cloud{z-index:0}
+ #stage.still-form .side.r::after{
+   content:"";position:absolute;inset:2% 9% 17%;
+   --butterfly:url(studio-still.webp?v=studio-6) center/contain no-repeat;
+   background:var(--butterfly),var(--butterfly),var(--butterfly);filter:brightness(.3)
+ }
+ #stage .scroll-cue{grid-row:4;position:relative;inset:auto;transform:none;flex-direction:row;justify-content:center;gap:12px;opacity:1}
+ .mobile-about{display:inline;font-size:14px}
+ #stage .scroll-cue i{position:relative;height:13px;opacity:1}
+ #stage .scroll-cue i::after{content:'';position:absolute;bottom:0;left:-3px;width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
 }
-@media(max-width:760px) and (prefers-reduced-motion:reduce){.stage-wrap{height:auto}}
+@media (orientation:landscape) and (max-height:520px) and (max-width:960px) and (pointer:coarse),
+       (orientation:landscape) and (max-height:520px) and (max-width:760px){
+ .stage-wrap .stage{--bar:50px;--pad:16px;min-height:310px;grid-template-columns:1fr 1fr;column-gap:10px;grid-template-rows:var(--bar) 1fr 40px}
+ #stage .side.r{grid-row:2;grid-column:2;margin:0}
+ #stage .side strong{font-size:clamp(24px,4.5vw,36px)}
+ #stage .scroll-cue{grid-row:3;grid-column:1/-1}
+ #stage .mobile-arrow{width:22px}
+}
 
 .product-cover{background:#fff;color:#1d1d1f}
 .product-cover #px-hero-img{object-fit:contain;background:#fff;transform:none!important;inset:0;height:100%}
@@ -789,9 +846,9 @@ html{overflow-wrap:break-word}
       <button type="button" class="contact-trigger on-stage" data-contact-open data-ve-ui aria-haspopup="dialog" aria-controls="contact-panel" translate="no">Contact</button>
 
       <div class="stage-shade" id="stage-shade" aria-hidden="true"></div>
-      <a class="side l" id="side-a" href="#architecture"><strong>Mimarlık</strong><span>Projeleri gör ›</span></a>
-      <a class="side r" id="side-s" href="#studio"><strong>Stüdyo</strong><span>Stüdyo’yu keşfet ›</span></a>
-      <a class="scroll-cue" href="#about" id="cue"><span class="track">Keşfet</span><i></i></a>
+      <a class="side l" id="side-a" href="#architecture"><div id="mobile-cover" aria-hidden="true"></div><strong>Mimarlık</strong><span>Projeleri gör ›</span><svg class="mobile-arrow" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 24 24 4M5 4h19v19" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <a class="side r" id="side-s" href="#studio"><strong>Stüdyo</strong><span>Stüdyo’yu keşfet ›</span><svg class="mobile-arrow" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 24 24 4M5 4h19v19" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <a class="scroll-cue" href="#about" id="cue"><span class="track">Keşfet</span><span class="mobile-about">Hakkımızda</span><i></i></a>
 
       <div class="welcome" id="welcome">
         <h1 class="hello" id="hello" translate="no" aria-label="Merhaba"><span class="hw is-on">Merhaba</span></h1>
@@ -1059,7 +1116,7 @@ html{overflow-wrap:break-word}
   </section>
 
   <a class="px-next" id="pd-next" href="#architecture">
-    <img id="pd-next-img" alt="">
+    <img id="pd-next-img" alt="" loading="lazy" decoding="async">
     <div><span class="track">Sonraki proje</span><strong id="pd-next-name"></strong><span class="go">Projeye geç ›</span></div>
   </a>
 </article>
@@ -1191,7 +1248,7 @@ html{overflow-wrap:break-word}
 <script src="stc-motion-data.js?v=20261102-complete"></script>
 <script src="alpha-motion.js?v=20261102-embedded"></script>
 <script src="studio-forms.js?v=studio-6"></script>
-<script src="studio-particles.js?v=studio-6"></script>
+<script src="studio-particles.js?v=studio-7"></script>
 <script src="content.js?v=studio-2"></script>
 <script>/* editor preview: ?draft shows the unpublished draft from this browser only */
 window.BCA_PUBLISHED = window.BCA_CONTENT;
@@ -1218,9 +1275,22 @@ const IMAGES = [
   {src:'img/entry/interior.jpg',       focus:[0.5,0.5],  spot:[0.49,0.36], t:'Overflowing Spectrums', v:'İç mekân'},
   {src:'img/entry/facade-split.jpg',   focus:[0.5,0.5],  spot:[0.42,0.62], t:'Dynamic Facade', v:'Gece ve gündüz'}
 ];
+// Derived cover sizes only. New editor uploads still work at their original URL.
+const welcomeMedia={
+  'img/p/hall-sunset.jpg':[['img/welcome/hall-sunset-1120.webp',1120]],
+  'img/uploads/welcome-7-mvz7jpfs.jpg':[['img/welcome/welcome-7-mvz7jpfs-1120.webp',1120],['img/welcome/welcome-7-mvz7jpfs-1800.webp',1800]],
+  'img/covers/wa-extended.jpg':[['img/welcome/wa-extended-1120.webp',1120]],
+  'img/covers/tas-extended.jpg':[['img/welcome/tas-extended-1120.webp',1120]],
+  'img/covers/alt-extended.jpg':[['img/welcome/alt-extended-1120.webp',1120]],
+  'img/pf/stc-street.jpg':[['img/welcome/stc-street-1120.webp',1120]],
+  'img/entry/interior.jpg':[['img/welcome/interior-1120.webp',1120],['img/welcome/interior-1800.webp',1800]],
+  'img/entry/facade-split.jpg':[['img/welcome/facade-split-1120.webp',1120],['img/welcome/facade-split-1800.webp',1800]],
+  'img/uploads/welcome-2-mvz7kkjv.jpg':[['img/welcome/welcome-2-mvz7kkjv-1120.webp',1120],['img/welcome/welcome-2-mvz7kkjv-1800.webp',1800]],
+  'img/uploads/welcome-scene-9-mvz7q8qd.jpg':[['img/welcome/welcome-scene-9-mvz7q8qd-1120.webp',1120],['img/welcome/welcome-scene-9-mvz7q8qd-1800.webp',1800]],
+  'img/portfolio/cbr-0549.webp':[['img/welcome/cbr-0549-1120.webp',1120],['img/welcome/cbr-0549-1800.webp',1800]]
+};
 SITE.base.welcome = IMAGES.map(({src,t,v})=>({src,t,v}));
 if(Array.isArray(CONTENT.welcome) && CONTENT.welcome.length) IMAGES.splice(0, IMAGES.length, ...CONTENT.welcome.filter(w=>w && w.src).map(w=>({src:w.src, focus:w.focus||[0.5,0.5], spot:w.spot||[0.5,0.5], t:w.t||'', v:w.v||''})));
-const FORMS = (window.BCAStudioForms && BCAStudioForms.names) || ['Kelebek','Çiçek','Uzay','Kara delik','Denizanası'];
 
 /* ---------- projects (from Batuhan Çelik's portfolio) ---------- */
 const OLD = 'https://bcastudio.myportfolio.com/';
@@ -1396,7 +1466,8 @@ function imageVariants(src, sizes){
 
 
 IMAGES.forEach(im=>{ const f = FOCUS[im.src]; if(f) im.focus = [f[0]/100, 1 - f[1]/100]; });
-const isPhone = innerWidth <= 760;
+const mobileHome=matchMedia('(max-width:760px), (max-width:960px) and (max-height:520px) and (pointer:coarse)');
+const isPhone = mobileHome.matches;
 const touchDevice = matchMedia('(hover:none) and (pointer:coarse)').matches;
 const N = isPhone ? 14000 : 80000;
 
@@ -1411,9 +1482,22 @@ if(Array.isArray(CONTENT.team) && CONTENT.team.length){
   const before = TEAM.slice();
   TEAM.splice(0, TEAM.length, ...CONTENT.team.map(t=>{ const old = before.find(o=>o.n===t.n); return Object.assign({}, t, old && old.profile ? {profile:old.profile} : {}); }));
 }
+// Preserve the section heights, but leave offscreen portraits and the long
+// project strip out of the initial network queue on short and tall screens.
+const nearHome=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    if(!isIntersecting)continue;
+    for(const img of target.querySelectorAll('img[data-src]')){
+      if(img.dataset.srcset)img.srcset=img.dataset.srcset;
+      img.src=img.dataset.src;
+      delete img.dataset.src;delete img.dataset.srcset;
+    }
+    nearHome.unobserve(target);
+  }
+},{rootMargin:'460px 0px'});
 function renderPeople(){ $('people').innerHTML = TEAM.map((t,index)=>
-  '<button type="button" class="person" data-person="'+index+'" aria-haspopup="dialog" aria-controls="team-profile" aria-label="Profili aç: '+escapeAttr(t.n)+'"><div class="portrait'+(t.img?' photo':'')+'">'+(t.img?'<img src="'+t.img+'" alt="'+t.n+'">':'<span class="ini">'+t.i+'</span>')+'</div>'+
-  '<strong>'+t.n+'</strong><span class="role">'+t.r+'</span></button>').join(''); }
+  '<button type="button" class="person" data-person="'+index+'" aria-haspopup="dialog" aria-controls="team-profile" aria-label="Profili aç: '+escapeAttr(t.n)+'"><div class="portrait'+(t.img?' photo':'')+'">'+(t.img?'<img data-src="'+escapeAttr(t.img)+'" alt="'+escapeAttr(t.n)+'" loading="lazy" decoding="async">':'<span class="ini">'+t.i+'</span>')+'</div>'+
+  '<strong>'+t.n+'</strong><span class="role">'+t.r+'</span></button>').join(''); nearHome.observe($('people')); }
 renderPeople();
 const teamProfile=$('team-profile');let teamOpener=null,teamOverflow='',teamCloseTimer=0;
 function closeTeamProfile(immediate=false){
@@ -1679,11 +1763,13 @@ function closeArchProject({animate=true,restore=true}={}){
   archAnimation.onfinish=()=>{if(token!==archMotionId)return;finish();};
 }
 /* the floating liquid-glass close button, shown while an open project is on screen */
+let lastGlassCheck=0;
 function syncArchFloat(hide=false){
   const b=$('arch-float');if(!b)return;
   let on=false;
   if(!hide&&archOpenCode){const panel=$('arch-panel-'+archOpenCode);if(panel&&!panel.hidden&&!panel.closest('.is-closing')){const r=panel.getBoundingClientRect();on=r.top<innerHeight*.72&&r.bottom>innerHeight*.35;}}
-  if(on){
+  if(on&&(!b.classList.contains('on')||performance.now()-lastGlassCheck>=80)){
+    lastGlassCheck=performance.now();
     /* like Apple's glass, the label turns dark when the button sits over a light part of the page */
     const r=b.getBoundingClientRect(),x=innerWidth/2,y=r.top+r.height/2;let light=false;
     const under=document.elementsFromPoint(x,y).filter(n=>n!==b&&!b.contains(n));
@@ -1697,6 +1783,7 @@ function syncArchFloat(hide=false){
   if(b.classList.contains('on')!==on){b.classList.toggle('on',on);b.setAttribute('aria-hidden',String(!on));b.tabIndex=on?0:-1;if(!on&&document.activeElement===b)b.blur();}
 }
 addEventListener('scroll',()=>{if(archOpenCode)syncArchFloat();},{passive:true});
+addEventListener('scrollend',()=>{if(archOpenCode){lastGlassCheck=0;syncArchFloat()}});
 addEventListener('resize',()=>syncArchFloat(),{passive:true});
 $('arch-float').addEventListener('click',()=>{if(archOpenCode)location.hash='architecture';});
 $('arch-flow').addEventListener('click',e=>{
@@ -1773,13 +1860,15 @@ function renderStudioGrids(){
 renderStudioGrids();
 function renderBand(){
   const list = PROJECTS.map((p,i)=>({p,i})).filter(({p})=>!p.hidden && p.img).sort((a,b)=>(a.p.studio-b.p.studio) || ((a.p.order ?? a.i) - (b.p.order ?? b.i))).map(({p})=>p);
-  const card = (p, dup) => '<a class="band-card" href="#'+(p.studio?'s-':'p-')+p.code+'"'+(dup?' aria-hidden="true" tabindex="-1"':'')+'><div class="bimg"><img src="'+(p.thumb||p.img)+'" alt="'+(dup?'':escapeAttr(p.name))+'" loading="lazy" style="object-position:'+fp(p.thumb||p.img)+'"></div><div class="bmeta"><span>'+(p.kind||'')+'</span><strong>'+p.name+'</strong></div></a>';
+  const card = (p, dup) => '<a class="band-card" href="#'+(p.studio?'s-':'p-')+p.code+'"'+(dup?' aria-hidden="true" tabindex="-1"':'')+'><div class="bimg"><img data-src="'+escapeAttr(p.thumb||p.img)+'"'+imageVariants(p.thumb||p.img,'(max-width: 923px) 240px, (max-width: 1461px) 26vw, 380px').replace(' srcset=', ' data-srcset=')+' alt="'+(dup?'':escapeAttr(p.name))+'" loading="lazy" style="object-position:'+fp(p.thumb||p.img)+'"></div><div class="bmeta"><span>'+(p.kind||'')+'</span><strong>'+p.name+'</strong></div></a>';
   const t = $('band-track'); if(!t) return;
   t.innerHTML = list.map(p=>card(p,false)).join('') + list.map(p=>card(p,true)).join('');
   t.style.setProperty('--band-dur', Math.max(30, list.length*7)+'s');
   $('band').hidden = !list.length;
+  nearHome.observe($('band'));
 }
 renderBand();
+new IntersectionObserver(([entry])=>$('band-track').classList.toggle('out-of-view',!entry.isIntersecting)).observe($('band'));
 
 /* ---------- diagrams from the portfolio: concept sheets and project details ---------- */
 const DG = 'img/dg/';
@@ -2309,7 +2398,7 @@ function navigate(h, ox, oy){
   const [bg, fg] = lightProj ? ['#F5F5F7','#1D1D1F'] : DEST[view], darkDest = bg === '#000000';
   const rawLabel = view === 'project' ? ((PROJECTS[P(h.slice(2))] || {}).name || 'Mimarlık') : DEST[view][2];
   const label = window.BCA_I18N ? BCA_I18N.t(rawLabel) : rawLabel;   /* the word drawn in points follows the page language */
-  const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio||1, 2);
+  const W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(3600000/(W*H)));
   fx.style.pointerEvents=toEarth?'auto':'none';
   fx.style.touchAction=toEarth?'none':'auto';
   fx.width = W*dpr; fx.height = H*dpr; fctx.setTransform(dpr,0,0,dpr,0,0); fx.style.display = 'block';
@@ -2343,10 +2432,6 @@ function navigate(h, ox, oy){
   }
   PTS.sort((p,q)=> p.col < q.col ? -1 : 1);
 
-  const flow = (x, y, t, amp)=>{
-    const ang = Math.sin(x*0.004 + t*0.0007)*2.2 + Math.cos(y*0.005 - t*0.0006)*2.2;
-    return [Math.cos(ang)*amp, Math.sin(ang)*amp];
-  };
   // The letters and the terrain share one clock, including on slow frames.
   const word=toEarth?{dots:PTS,phase:0,ready:false,late:false,detail:1,cancel:finishNav}:null;
   if(word)globeEntry.word=word;
@@ -2443,8 +2528,11 @@ function navigate(h, ox, oy){
         sz *= 1 - k3*0.5;
       }
       const sw = Math.sin(k2*Math.PI)*1.1 + (p.amb ? 0.25 : 0)*(1 - k3);
-      const f = flow(x, y, t + p.r*900, 34*sw);
-      x += f[0]; y += f[1];
+      if(sw>.0001){
+        const ft=t+p.r*900;
+        const angle=Math.sin(x*.004+ft*.0007)*2.2+Math.cos(y*.005-ft*.0006)*2.2;
+        x+=Math.cos(angle)*34*sw;y+=Math.sin(angle)*34*sw;
+      }
       const ink=Math.min(1,k2*2.2)*(p.amb ? .55 : .95);
       al=earth?((1-k3)*ink+k3*light)*(1-release):ink*(1-clamp01((k3-.55)/.45));
       if(al <= 0.01) continue;
@@ -2517,7 +2605,7 @@ veil.addEventListener('click', lift);
   };
   show(true);
   if(reduce) return;
-  setInterval(()=>{ if(document.hidden || veil.classList.contains('gone') || !homeActive) return; i = (i+1) % HELLO.length; show(false); }, 1700);
+  setInterval(()=>{ if(document.hidden || mobileHome.matches || veil.classList.contains('gone') || !homeActive || !stageVisible) return; i = (i+1) % HELLO.length; show(false); }, 1700);
 })();
 stage.addEventListener('focusin', lift);
 
@@ -2539,25 +2627,18 @@ function nextWelcomeImage(previous = -1){
   }
   return imageOrder.shift();
 }
-let mode = 'architecture', target = 0, prog = 0, lastU = 0.5, formIdx = 0, imgIdx = nextWelcomeImage();
-let homeTravel=0,stageRect=null;
-function measureHome(){ const wrap=stage.parentElement; homeTravel=Math.max(1,wrap.offsetHeight-stage.offsetHeight); }
-function syncMobileHome(top){
- if(innerWidth>760 || !homeActive || reduce) return;
- if(!homeTravel) measureHome();
- if(top===undefined) top=stage.parentElement.getBoundingClientRect().top;
- const progress=Math.max(0,Math.min(1,-top/homeTravel));
- target=Math.max(0,Math.min(1,(progress-.06)/.75));
- if(progress>.015){clearTimeout(veilTimer);veil.classList.add('gone');}
-}
-addEventListener('resize',()=>{measureHome();syncMobileHome();});
+let target = 0, prog = 0, imgIdx = nextWelcomeImage();
 
-function hudText(){}
+if(mobileHome.matches)lift();
+mobileHome.addEventListener('change',()=>{
+  target=prog=0;
+  lift();
+});
 const smooth = (a,b,x)=>{ const t = Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
 stage.addEventListener('pointermove', e=>{
-  if(e.pointerType === 'touch' || innerWidth <= 760) return;
+  if(e.pointerType === 'touch' || mobileHome.matches) return;
   const r = stage.getBoundingClientRect();
-  lastU = (e.clientX - r.left) / r.width;
+  const lastU = (e.clientX - r.left) / r.width;
   if(!veil.classList.contains('gone')) return;
   target = smooth(0.2, 0.8, lastU);
   if(reduce) prog = target;
@@ -2570,7 +2651,7 @@ const mixc = (a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
 const styleCache = new Map();
 function put(el, key, v){ const id = key+'@'+(el.id||'x'); if(styleCache.get(id) === v) return; styleCache.set(id, v); if(key.startsWith('--')) el.style.setProperty(key, v); else el.style[key] = v; }
 function syncPage(){
-  mode = target > 0.5 ? 'studio' : 'architecture';
+  if(mobileHome.matches)return;
   const k = smooth(0.3, 0.92, prog), gone = veil.classList.contains('gone');
   put(stage, '--sbg', `rgb(${mixc(COL.bgA,COL.bgS,k)})`);
   put(stage, '--sfg', `rgb(${mixc(COL.fgA,COL.fgS,k)})`);
@@ -2579,19 +2660,42 @@ function syncPage(){
   put(stage, '--shade', gone ? (1 - smooth(0.22, 0.55, prog)).toFixed(2) : '0');
   put(sideS, 'opacity', (0.4 + 0.6*prog).toFixed(2));
 }
-let stageVisible = true;
-new IntersectionObserver(es=>{ stageVisible = es[0].isIntersecting; }).observe(stage);
+let stageVisible=homeActive,homeVisibility;
+new IntersectionObserver(([e])=>{
+  stageVisible=e.isIntersecting&&e.intersectionRatio>.001;
+  homeVisibility?.();
+},{threshold:[0,.002]}).observe(stage);
 
 /* ---------- three.js ---------- */
-if(!window.THREE){ return; }
 const loaded = [];
+function staticHome(){
+  const poster=new Image();
+  poster.alt='';poster.src=IMAGES[imgIdx].src;
+  $('mobile-cover').replaceChildren(poster);
+  stage.classList.add('home-still','still-form');
+  stage.style.setProperty('--stage-photo','url('+JSON.stringify(poster.src)+')');
+}
+if(!window.THREE||!window.BCAStudioForms){
+  staticHome();return;
+}
 // Direct Architecture visits don't need the two other stages or their images.
 function initParticleStages(){
 if(!homeActive&&!studioActive)return;
 removeEventListener('hashchange',initParticleStages);
 const canvas = $('scene');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,isPhone ? 1.25 : 2));
+// Studio and the compact home don't need the full-screen image renderer.
+let renderer,particleRenderer,staticForms=false;
+function getPointRenderer(){
+  if(!staticForms&&!particleRenderer){
+    try{particleRenderer=window.BCAPointRenderer(particleLayer)}
+    catch{
+      staticForms=true;
+      stage.classList.add('still-form');
+    }
+  }
+  return particleRenderer;
+}
+const pixelRatio=(w,h,cap)=>Math.min(devicePixelRatio||1,cap,Math.sqrt(2700000/(w*h)));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30,1,0.1,100);
 camera.position.set(0,0,14);
@@ -2610,29 +2714,41 @@ const imgMat = new THREE.ShaderMaterial({
   transparent:true, depthWrite:false,
   uniforms:{ uA:{value:blank}, uB:{value:blank}, uCovA:{value:new THREE.Vector2(1,1)}, uCovB:{value:new THREE.Vector2(1,1)},
              uFocA:{value:new THREE.Vector2(0.5,0.5)}, uFocB:{value:new THREE.Vector2(0.5,0.5)},
-             uMix:{value:0}, uProg:{value:0}, uTime:{value:0}, uSoft:{value:isPhone?0:1}, uMouse:{value:new THREE.Vector2(-5,-5)} },
+             uMix:{value:0}, uProg:{value:0}, uTime:{value:0}, uSoft:{value:isPhone?0:1}, uRipple:{value:0}, uMouse:{value:new THREE.Vector2(-5,-5)} },
   vertexShader:`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
   fragmentShader: GLSL_NOISE + `
-    uniform sampler2D uA, uB; uniform vec2 uCovA, uCovB, uFocA, uFocB, uMouse; uniform float uMix, uProg, uTime, uSoft;
+    uniform sampler2D uA, uB; uniform vec2 uCovA, uCovB, uFocA, uFocB, uMouse; uniform float uMix, uProg, uTime, uSoft, uRipple;
     varying vec2 vUv;
     vec2 coverA(vec2 uv){ return clamp((uv-0.5)*uCovA + uFocA, 0.001, 0.999); }
     vec2 coverB(vec2 uv){ return clamp((uv-0.5)*uCovB + uFocB, 0.001, 0.999); }
     void main(){
       float flow = smoothstep(0.0, 0.7, uProg);
+      // The settled photograph needs a single sample, no noise or second slide.
+      vec2 md = vUv - uMouse; float dm = length(md*vec2(1.7,1.0));
+      vec2 rip = md * 0.010 * uRipple * exp(-dm*8.0) * sin(dm*50.0 - uTime*3.0) * (1.0-flow);
+      if(uProg==0.0 && uMix==0.0){
+        vec3 still=texture2D(uA,coverA(vUv+rip)).rgb;
+        still*=1.-.42*smoothstep(.3,1.,vUv.x);
+        still*=1.-.45*smoothstep(.7,1.,vUv.y);
+        still*=1.-.38*(1.-smoothstep(.0,.3,vUv.y));
+        gl_FragColor=vec4(still,1.);
+        return;
+      }
       vec2 q = vUv*vec2(2.6,1.7);
       vec2 n = vec2(fbm2(q + vec2(uTime*0.06,0.0)), fbm2(q + vec2(5.2, -uTime*0.05))) - 0.5;
       float side = clamp(vUv.x*0.7 + flow*0.8, 0.0, 1.0);
       float amt = flow * side;
-      vec2 md = vUv - uMouse; float dm = length(md*vec2(1.7,1.0));
-      vec2 rip = md * 0.010 * exp(-dm*8.0) * sin(dm*50.0 - uTime*3.0) * (1.0-flow);
       float mm = sin(uMix*3.14159);
       vec2 uv = vUv + n*(amt*0.34 + mm*0.07) + rip;
       vec3 ca = texture2D(uA, coverA(uv)).rgb;
       ca.r = texture2D(uA, coverA(uv + n*amt*0.035)).r;
       ca.b = texture2D(uA, coverA(uv - n*amt*0.035)).b;
-      vec3 cb = texture2D(uB, coverB(uv)).rgb;
-      float tm = smoothstep(0.0, 1.0, clamp(uMix*1.45 - fbm2(vUv*3.0+2.0)*0.45, 0.0, 1.0));
-      vec3 col = mix(ca, cb, tm);
+      float tm=0.;
+      vec3 col=ca;
+      if(uMix>0.){
+        tm=smoothstep(0.,1.,uMix*1.45-fbm2(vUv*3.+2.)*.45);
+        col=mix(ca,texture2D(uB,coverB(uv)).rgb,tm);
+      }
       /* toward the middle the image goes soft and pale before it hands over to the Studio forms */
       float ghost = smoothstep(0.1, 0.72, uProg);
       if(ghost > 0.001 && uSoft > 0.5){
@@ -2673,8 +2789,10 @@ const LAYOUT = [   /* all forms sit to the right and grow past the frame; the le
   {x: 3.5, y: 0.2,  s: 0.92}   /* bouquet */
 ];
 /* Both views draw the same points, including the seeds used for drifting and dispersal. */
-const FORM_DATA = BCAStudioForms.names.map((_,i)=>BCAStudioForms.make(i, N, 'home'));
-const SHAPES = FORM_DATA.map(f=>f.positions);
+// Build only the visible pair. Prepare the next shape between frames.
+const formCache=[];
+function formData(i){return formCache[i]??=BCAStudioForms.make(i,N,'home')}
+const idleTask=window.requestIdleCallback?fn=>requestIdleCallback(fn,{timeout:2000}):fn=>setTimeout(fn,150);
 
 /* particle buffers */
 const aImg = new Float32Array(N*3), aCol = new Float32Array(N*3), aRnd = new Float32Array(N*3), aSeed = new Float32Array(N), aUv = new Float32Array(N*2);
@@ -2691,18 +2809,27 @@ pg.setAttribute('aCol', new THREE.BufferAttribute(aCol,3));
 pg.setAttribute('aRand', new THREE.BufferAttribute(aRnd,3));
 pg.setAttribute('aSeed', new THREE.BufferAttribute(aSeed,1));
 /* only two forms are ever blended, so two slots are refilled as the cycle moves on */
-pg.setAttribute('aSA', new THREE.BufferAttribute(FORM_DATA[0].positions.slice(),3));
-pg.setAttribute('aDA', new THREE.BufferAttribute(FORM_DATA[0].details.slice(),4));
-pg.setAttribute('aSB', new THREE.BufferAttribute(FORM_DATA[1].positions.slice(),3));
-pg.setAttribute('aDB', new THREE.BufferAttribute(FORM_DATA[1].details.slice(),4));
-let slotA = 0, slotB = 1;
-function fillSlots(a, b){
-  if(a !== slotA){ pg.attributes.aSA.array.set(FORM_DATA[a].positions); pg.attributes.aDA.array.set(FORM_DATA[a].details); pg.attributes.aSA.needsUpdate = pg.attributes.aDA.needsUpdate = true; slotA = a; }
-  if(b !== slotB){ pg.attributes.aSB.array.set(FORM_DATA[b].positions); pg.attributes.aDB.array.set(FORM_DATA[b].details); pg.attributes.aSB.needsUpdate = pg.attributes.aDB.needsUpdate = true; slotB = b; }
+for(const suffix of ['A','B']){
+  pg.setAttribute('aS'+suffix,new THREE.BufferAttribute(new Float32Array(3*N),3));
+  pg.setAttribute('aD'+suffix,new THREE.BufferAttribute(new Float32Array(4*N),4));
+}
+let slotA=-1,slotB=-1;
+function writeForm(suffix,i){
+  const data=formData(i),shape=pg.attributes['aS'+suffix],detail=pg.attributes['aD'+suffix];
+  shape.array.set(data.positions);detail.array.set(data.details);
+  shape.needsUpdate=detail.needsUpdate=true;
+}
+function fillSlots(a,b){
+  if(a!==slotA){writeForm('A',a);slotA=a;}
+  if(b!==slotB){
+    writeForm('B',b);slotB=b;
+    const next=(b+1)%BCAStudioForms.names.length;
+    if(!formCache[next])idleTask(()=>{if(!document.hidden&&(homeActive||studioActive))formData(next)});
+  }
 }
 const pMat = new THREE.ShaderMaterial({
   transparent:true, depthWrite:false,
-  uniforms:{ uTime:{value:0}, uProg:{value:0}, uPix:{value:renderer.getPixelRatio()}, uHalfW:{value:6}, uHalfH:{value:PH/2},
+  uniforms:{ uTime:{value:0}, uProg:{value:0}, uPix:{value:1}, uHalfW:{value:6}, uHalfH:{value:PH/2},
              uWa:{value:1}, uWb:{value:0}, uKa:{value:0}, uKb:{value:1}, uMotion:{value:0}, uMorph:{value:0}, uRot:{value:0}, uOffX:{value:0}, uScale:{value:1}, uPos:{value:new THREE.Vector3()},
              uMouse:{value:new THREE.Vector3(99,99,0)}, uInk:{value:new THREE.Color(0x2340E6)}, uDeep:{value:new THREE.Color(0x15151B)} },
   vertexShader:`
@@ -2785,48 +2912,113 @@ const cloud = new THREE.Points(pg, pMat); cloud.frustumCulled = false;
 /* Particles render over the viewport; the image stays clipped to its stage. */
 const particleLayer = document.createElement('canvas');
 particleLayer.setAttribute('aria-hidden','true');
-Object.assign(particleLayer.style,{position:'fixed',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'3',display:'none'});
-document.body.appendChild(particleLayer);
-const particleRenderer = new THREE.WebGLRenderer({canvas:particleLayer,alpha:true,antialias:false});
-particleRenderer.setPixelRatio(Math.min(devicePixelRatio||1,isPhone?1.25:1.5));
-particleRenderer.setClearColor(0,0);
-const particleScene = new THREE.Scene(), particleCamera = new THREE.PerspectiveCamera(30,1,.1,100);
-particleCamera.position.z=14;particleScene.add(cloud);
+particleLayer.id='home-cloud';
+particleLayer.setAttribute('data-layer','forms');
+const mobileInk=pMat.clone();
+mobileInk.defines={STUDIO_STAGE:1};
+mobileInk.uniforms.uProg.value=1;
+function placeLayer(){
+  const compact=mobileHome.matches;
+  (compact?sideS:document.body).append(particleLayer);
+  cloud.material=compact?mobileInk:pMat;
+  particleLayer.style.opacity='';
+  particleLayer.style.display='none';
+}
+placeLayer();
+const particleCamera = new THREE.PerspectiveCamera(30,1,.1,100);
+particleCamera.position.z=14;
 let particleWidth=0,particleHeight=0;
-function renderFreeParticles(){
- const rect=stageRect||stage.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,unit=PH/Math.max(1,H);
- const show=prog>.025&&veil.classList.contains('gone');
- put(particleLayer,'display',show?'block':'none');
- if(!show) return;
- if(vw!==particleWidth||vh!==particleHeight){particleRenderer.setSize(vw,vh,false);particleWidth=vw;particleHeight=vh;}
- particleCamera.aspect=vw/vh;particleCamera.fov=2*Math.atan(unit*vh/(2*DIST))*180/Math.PI;particleCamera.updateProjectionMatrix();
- cloud.position.set((rect.left+rect.width/2-vw/2)*unit,(vh/2-rect.top-rect.height/2)*unit,0);
- put(particleLayer,'opacity',Math.min(1,Math.max(0,(rect.bottom+80)/(vh*.55))).toFixed(2));
- particleRenderer.render(particleScene,particleCamera);
+function renderFreeParticles(compact){
+  const vw=compact?W:innerWidth,vh=compact?H:innerHeight;
+  if(!getPointRenderer())return true;
+  if(vw!==particleWidth||vh!==particleHeight){
+    const ratio=pixelRatio(vw,vh,compact?2:1.5);
+    particleRenderer.resize(vw,vh,ratio);
+    particleWidth=vw;particleHeight=vh;
+    particleCamera.aspect=vw/vh;
+    particleCamera.fov=2*Math.atan(PH*vh/(2*DIST*H))*180/Math.PI;
+    particleCamera.updateProjectionMatrix();
+    cloud.material.uniforms.uPix.value=ratio*(compact?.91:1);
+  }
+  if(compact){
+    cloud.position.set(0,.22,0);
+  }else{
+    const rect=stage.getBoundingClientRect(),unit=PH/H;
+    cloud.position.set((rect.left+rect.width/2-vw/2)*unit,(vh/2-rect.top-rect.height/2)*unit,0);
+    particleLayer.style.opacity=Math.min(1,Math.max(0,(rect.bottom+80)/(vh*.55))).toFixed(2);
+  }
+  if(particleLayer.style.display!=='block')particleLayer.style.display='block';
+  return particleRenderer.render(cloud,particleCamera);
 }
 
-/* images: textures + pixel data for particle colours */
+/* Retain just the active photograph and the next one. The phone uses the
+   decoded image directly so the photograph costs no WebGL draws. */
+const pending=new Set(),failed=new Set(),cover=$('mobile-cover');
 function loadImage(i){
-  return new Promise(res=>{
-    const im = new Image();
-    im.onload = ()=>{
-      const tex = new THREE.Texture(im); tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-      const cv = document.createElement('canvas'), w = 256, h = Math.round(256*im.height/im.width);
-      cv.width = w; cv.height = h; const cx = cv.getContext('2d'); cx.drawImage(im,0,0,w,h);
-      let data = null; try{ data = cx.getImageData(0,0,w,h).data; }catch(e){}
-      loaded[i] = {tex, aspect: im.width/im.height, data, w, h}; res();
-    };
-    im.onerror = ()=>res();
-    im.src = IMAGES[i].src;
-  });
+  if(i==null||loaded[i]||pending.has(i)||failed.has(i)||!homeActive)return;
+  pending.add(i);
+  const im=new Image();
+  im.alt='';im.decoding='async';im.fetchPriority=i===imgIdx?'high':'low';
+  const src=IMAGES[i].src;
+  const candidates=welcomeMedia[src]||portfolioMedia[src]?.variants;
+  const minWidth=mobileHome.matches?Math.min(1120,innerWidth*2):Math.max(1200,innerWidth);
+  const preview=candidates?.find(([,w])=>w>=minWidth);
+  im.onerror=()=>{
+    if(preview&&im.getAttribute('src')!==src){im.src=src;return}
+    pending.delete(i);failed.add(i);
+    if(failed.size>=IMAGES.length)return;
+    if(i===imgIdx){
+      do{imgIdx=nextWelcomeImage(i)}while(failed.has(imgIdx));
+      loadImage(imgIdx);
+    }else queueSlide();
+  };
+  im.onload=async()=>{
+    try{await im.decode()}catch{}
+    pending.delete(i);
+    if(i!==imgIdx&&i!==nextImgIdx)return;
+    const tex=new THREE.Texture(im);
+    tex.minFilter=THREE.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
+    const cv=document.createElement('canvas'),w=256,h=Math.max(1,Math.round(w*im.naturalHeight/im.naturalWidth));
+    cv.width=w;cv.height=h;
+    const cx=cv.getContext('2d');cx.drawImage(im,0,0,w,h);
+    let data=null;try{data=cx.getImageData(0,0,w,h).data}catch{}
+    loaded[i]={tex,aspect:im.naturalWidth/im.naturalHeight,data,w,h};
+    if(i!==imgIdx&&renderer&&!mobileHome.matches)idleTask(()=>{
+      // Upload before the blend starts so its first frame stays light.
+      if(!document.hidden&&homeActive&&stageVisible&&prog<.88&&loaded[i]?.tex===tex&&mixing<0&&i===nextImgIdx&&!mobileHome.matches)
+        renderer.initTexture(tex);
+    });
+    if(i===imgIdx){
+      showImage(i);queueSlide();
+      if(renderer&&!mobileHome.matches)idleTask(()=>{
+        if(!document.hidden&&homeActive&&stageVisible&&imgIdx===i&&imageDirty&&!veil.classList.contains('gone')){
+          renderer.render(scene,camera);imageDirty=false;
+        }
+      });
+    }
+    wakeHome();
+  };
+  im.src=preview?.[0]||src;
+}
+function queueSlide(){
+  if(reduce||IMAGES.length-failed.size<2||!homeActive||!stageVisible)return;
+  if(nextImgIdx===imgIdx||failed.has(nextImgIdx)){
+    do{nextImgIdx=nextWelcomeImage(imgIdx)}while(failed.has(nextImgIdx)||nextImgIdx===imgIdx);
+  }
+  loadImage(nextImgIdx);
+}
+function mobileSlide(i){
+  const image=loaded[i].tex.image;
+  if(image.parentElement===cover)return;
+  image.style.objectPosition=fp(IMAGES[i].src);
+  cover.append(image);
+  while(cover.childElementCount>2)cover.firstElementChild.remove();
 }
 function coverOf(i){ const L = loaded[i]; if(!L) return new THREE.Vector2(1,1); const pa = PW/PH, ia = L.aspect; return pa > ia ? new THREE.Vector2(1, ia/pa) : new THREE.Vector2(pa/ia, 1); }
 function focusOf(i){
   const c = coverOf(i), f = IMAGES[i].focus || [0.5,0.5];
   return new THREE.Vector2(Math.min(1-c.x/2, Math.max(c.x/2, f[0])), Math.min(1-c.y/2, Math.max(c.y/2, f[1])));
 }
-/* image uv → screen uv for the current crop */
-function imgToScreen(i, p){ const c = coverOf(i), f = focusOf(i); return [(p[0]-f.x)/c.x + 0.5, (p[1]-f.y)/c.y + 0.5]; }
 const sm = (a,b,x)=>{ const t = Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
 function paintParticles(i){
   const L = loaded[i], cov = coverOf(i), foc = focusOf(i);
@@ -2845,37 +3037,55 @@ function paintParticles(i){
   }
   pg.attributes.position.needsUpdate = true; pg.attributes.aCol.needsUpdate = true;
 }
+let imageDirty=true,colorsDirty=true,cleared=false;
 function showImage(i){
-  if(!loaded[i]) return;
-  imgMat.uniforms.uA.value = loaded[i].tex; imgMat.uniforms.uCovA.value = coverOf(i); imgMat.uniforms.uFocA.value = focusOf(i);
-  imgMat.uniforms.uMix.value = 0; paintParticles(i);
+  if(!loaded[i])return;
+  imgMat.uniforms.uA.value=loaded[i].tex;
+  imgMat.uniforms.uB.value=blank;
+  imgMat.uniforms.uCovA.value=coverOf(i);
+  imgMat.uniforms.uFocA.value=focusOf(i);
+  imgMat.uniforms.uMix.value=0;
+  if(mobileHome.matches)mobileSlide(i);
+  imageDirty=colorsDirty=true;
 }
-loadImage(imgIdx).then(()=>{ showImage(imgIdx); IMAGES.forEach((_,i)=>{ if(i !== imgIdx) loadImage(i); }); });
 
-/* sizing */
-let W=1,H=1;
+let W=0,H=0;
 function resize(){
-  W = stage.clientWidth; H = stage.clientHeight;
-  if(!W || !H) return;
-  renderer.setSize(W,H,false);
-  camera.aspect = W/H; camera.updateProjectionMatrix();
-  PW = PH*camera.aspect;
-  plane.scale.set(PW, PH, 1);
-  pMat.uniforms.uHalfW.value = PW/2;
-  pMat.uniforms.uOffX.value = W > 1100 ? 0.4 : 0;
-  if(loaded[imgIdx]){ imgMat.uniforms.uCovA.value = coverOf(imgIdx); imgMat.uniforms.uFocA.value = focusOf(imgIdx); paintParticles(imgIdx); }
+  const compact=mobileHome.matches,box=compact?sideS:stage;
+  const w=box.clientWidth,h=box.clientHeight;
+  if(!w||!h||(W===w&&H===h))return;
+  W=w;H=h;particleWidth=0;
+  if(!compact){
+    if(!renderer){
+      try{renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:true,powerPreference:'low-power'})}
+      catch{staticHome();return}
+    }
+    renderer.setDrawingBufferSize(W,H,pixelRatio(W,H,2));
+    camera.aspect=W/H;camera.updateProjectionMatrix();
+    PW=PH*camera.aspect;
+    plane.scale.set(PW,PH,1);
+    pMat.uniforms.uHalfW.value=PW/2;
+    pMat.uniforms.uOffX.value=W>1100?.4:0;
+    if(loaded[imgIdx]){
+      imgMat.uniforms.uCovA.value=coverOf(imgIdx);imgMat.uniforms.uFocA.value=focusOf(imgIdx);
+    }
+    if(mixing>=0){
+      imgMat.uniforms.uCovB.value=coverOf(nextImgIdx);imgMat.uniforms.uFocB.value=focusOf(nextImgIdx);
+    }
+  }
+  imageDirty=colorsDirty=true;
+  wakeHome();
 }
-new ResizeObserver(resize).observe(stage); resize();
-
 /* input */
 const ndc = new THREE.Vector2(9,9), mouseX = {v:0};
 const ray = new THREE.Raycaster(), zplane = new THREE.Plane(new THREE.Vector3(0,0,1),0), hit = new THREE.Vector3();
-let drag = null, dragRot = 0, dragVel = 0;
+let drag = null, dragRot = 0, dragVel = 0, lastRipple=-Infinity;
 canvas.addEventListener('pointermove', e=>{
   const r = canvas.getBoundingClientRect();
   const u = (e.clientX-r.left)/r.width, v = 1 - (e.clientY-r.top)/r.height;
   ndc.set(u*2-1, v*2-1); mouseX.v = u*2-1;
   imgMat.uniforms.uMouse.value.set(u, v);
+  lastRipple=performance.now();
   if(drag!==null){ const dx = e.clientX - drag; drag = e.clientX; dragVel = dx*0.006; dragRot += dragVel; }
 });
 canvas.addEventListener('pointerleave', ()=>{ ndc.set(9,9); imgMat.uniforms.uMouse.value.set(-5,-5); });
@@ -2897,54 +3107,139 @@ window.BCAStudioStage?.({geometry:pg, material:pMat, updateForm, height:PH, dist
 
 /* timing: welcome images cycle continuously */
 const IMAGE_HOLD = 2.8, IMAGE_FADE = 1.0;
-const HOLD = BCAStudioForms.HOLD, MORPH = BCAStudioForms.MORPH, CYCLE = HOLD + MORPH;
-let imgTimer = 0, mixing = -1, morphClock = 0, rot = 0;
+const mobileScales=[.84,1.05,.79,.69,.90,.73];
+let imgTimer = 0, mixing = -1, rot = 0;
 let nextImgIdx = nextWelcomeImage(imgIdx);
-const clock = new THREE.Clock(), tmp = new THREE.Vector3();
-function frame(){
-  if(document.hidden || !homeActive || !stageVisible){ put(particleLayer,'display','none'); clock.getDelta(); requestAnimationFrame(frame); return; }
-  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  /* read layout once, before this frame writes any styles */
-  stageRect = stage.getBoundingClientRect();
-  if(isPhone) syncMobileHome(stage.parentElement.getBoundingClientRect().top);
-  prog += (target - prog) * (reduce ? 1 : 0.06);
-  if(Math.abs(target-prog) < 0.001) prog = target;
-  syncPage();
-
-  /* Keep image rotation running across the image-to-particle interaction. */
-  if(!reduce && IMAGES.length > 1 && loaded[imgIdx]){
-    if(mixing < 0){ imgTimer += dt; const nx = nextImgIdx;
-      if(imgTimer > IMAGE_HOLD && loaded[nx]){ imgMat.uniforms.uB.value = loaded[nx].tex; imgMat.uniforms.uCovB.value = coverOf(nx); imgMat.uniforms.uFocB.value = focusOf(nx); mixing = 0; } }
-    else { mixing += dt/IMAGE_FADE; imgMat.uniforms.uMix.value = Math.min(1, mixing);
-      if(mixing >= 1){ imgIdx = nextImgIdx; showImage(imgIdx); nextImgIdx = nextWelcomeImage(imgIdx); mixing = -1; imgTimer = 0; if(mode==='architecture') hudText(); } }
+const clock=new THREE.Clock();
+let frameId=0,lastDraw=0;
+function wakeHome(){
+  if(!frameId&&homeActive&&stageVisible&&!document.hidden)frameId=requestAnimationFrame(frame);
+}
+function frame(now){
+  frameId=0;
+  if(document.hidden||!homeActive||!stageVisible){
+    particleLayer.style.display='none';
+    return;
+  }
+  const compact=mobileHome.matches;
+  if(!W||!H||(!compact&&!renderer))return;
+  if(now-lastDraw<14){wakeHome();return}
+  lastDraw=now;
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  if(!loaded[imgIdx])loadImage(imgIdx);
+  if(!compact){
+    prog+=(target-prog)*(reduce?1:1-Math.exp(-dt*5.2));
+    if(Math.abs(target-prog)<.001)prog=target;
+    syncPage();
+    if(!veil.classList.contains('gone')&&getComputedStyle(veil).opacity==='1'){
+      particleLayer.style.display='none';
+      return;
+    }
   }
 
-  /* form morph cycle */
-  /* the shared clock (studio-forms.js) keeps this stage in step with Studio */
-  const FS = BCAStudioForms.state(), ci = FS.a, nx = FS.b, bl = updateForm(pMat.uniforms, FS);
-  /* placement: grow to one side, keep the other empty; text moves to the empty side */
-  const La = LAYOUT[ci], Lb = LAYOUT[nx], narrow = W < 900, fit = Math.min(1, PW/12.5);
-  const lxv = narrow ? 0 : (La.x + (Lb.x-La.x)*bl)*fit, lyv = (La.y + (Lb.y-La.y)*bl) + (narrow ? 0.8 : 0);
-  pMat.uniforms.uScale.value = (La.s + (Lb.s-La.s)*bl) * (narrow ? 0.7 : 1);
-  pMat.uniforms.uPos.value.set(lxv, lyv, 0);
-  const shown = bl < 0.5 ? ci : nx;
-  if(shown !== formIdx){ formIdx = shown; if(mode==='studio') hudText(); }
+  if(!reduce&&IMAGES.length-failed.size>1&&loaded[imgIdx]){
+    if(mixing<0){
+      imgTimer+=dt;
+      if(imgTimer>IMAGE_HOLD&&loaded[nextImgIdx]&&nextImgIdx!==imgIdx){
+        if(compact)mobileSlide(nextImgIdx);
+        else{
+          imgMat.uniforms.uB.value=loaded[nextImgIdx].tex;
+          imgMat.uniforms.uCovB.value=coverOf(nextImgIdx);
+          imgMat.uniforms.uFocB.value=focusOf(nextImgIdx);
+        }
+        mixing=0;
+      }
+    }else{
+      mixing+=dt/IMAGE_FADE;
+      imgMat.uniforms.uMix.value=Math.min(1,mixing);
+      if(mixing>=1){
+        const old=imgIdx;imgIdx=nextImgIdx;showImage(imgIdx);
+        loaded[old].tex.image.remove();loaded[old].tex.dispose();loaded[old]=null;
+        mixing=-1;imgTimer=0;queueSlide();
+      }
+    }
+  }
+  if(!compact){
+    const u=imgMat.uniforms;
+    // Let the ripple settle, then stop repainting under a stationary pointer.
+    const ripple=reduce||ndc.x>=5?0:1-smooth(150,900,now-lastRipple);
+    if(prog>=.88){
+      if(!cleared){renderer.clear();cleared=true}
+    }else if(imageDirty||cleared||u.uProg.value!==prog||prog>0||mixing>=0||ripple>0||u.uRipple.value!==ripple){
+      u.uRipple.value=ripple;
+      u.uProg.value=prog;u.uTime.value=t;
+      renderer.render(scene,camera);
+      imageDirty=cleared=false;
+    }
+    if(prog<=.025||!veil.classList.contains('gone')){
+      if(particleLayer.style.display!=='none')particleLayer.style.display='none';
+      if(!reduce)wakeHome();
+      return;
+    }
+    if(colorsDirty){paintParticles(imgIdx);colorsDirty=false}
+  }
 
-  if(drag===null){ dragRot += dragVel; dragVel *= 0.94; }
-  rot += (dragRot + mouseX.v*0.25 - rot) * 0.05;
-  pMat.uniforms.uRot.value = rot;
-
-  if(ndc.x < 5){ ray.setFromCamera(ndc, camera); if(ray.ray.intersectPlane(zplane, hit)) pMat.uniforms.uMouse.value.copy(hit); }
-  else pMat.uniforms.uMouse.value.set(99,99,0);
-  pMat.uniforms.uTime.value = t; pMat.uniforms.uProg.value = prog;
-  imgMat.uniforms.uTime.value = t; imgMat.uniforms.uProg.value = prog;
-
-  renderer.render(scene, camera);
-  renderFreeParticles();
-
-  requestAnimationFrame(frame);
+  if(staticForms){
+    if(!reduce)wakeHome();
+    return;
+  }
+  const u=cloud.material.uniforms;
+  const state=BCAStudioForms.state(),bl=updateForm(u,state);
+  if(compact){
+    const scales=mobileScales;
+    const fit=Math.min(1,W/H*1.07);
+    u.uScale.value=fit*(scales[state.a]+(scales[state.b]-scales[state.a])*bl);
+    u.uHalfW.value=PH*W/H/2;
+    u.uPos.value.set(.08,.05,0);
+  }else{
+    const La=LAYOUT[state.a],Lb=LAYOUT[state.b];
+    const narrow=W<900,fit=Math.min(1,PW/12.5);
+    const lxv=narrow?0:(La.x+(Lb.x-La.x)*bl)*fit;
+    const lyv=La.y+(Lb.y-La.y)*bl+(narrow?.8:0);
+    u.uScale.value=(La.s+(Lb.s-La.s)*bl)*(narrow?.7:1);
+    u.uPos.value.set(lxv,lyv,0);
+    if(drag===null){dragRot+=dragVel;dragVel*=.94}
+    rot+=(dragRot+mouseX.v*.25-rot)*.05;
+    u.uRot.value=rot;u.uProg.value=prog;
+    if(ndc.x<5){ray.setFromCamera(ndc,camera);if(ray.ray.intersectPlane(zplane,hit))u.uMouse.value.copy(hit)}
+    else u.uMouse.value.set(99,99,0);
+  }
+  u.uTime.value=t;
+  const painted=renderFreeParticles(compact);
+  if(!reduce||!painted)wakeHome();
 }
-requestAnimationFrame(frame);
+function resumeHome(){
+  if(!homeActive||!stageVisible||document.hidden){
+    cancelAnimationFrame(frameId);frameId=0;
+    particleLayer.style.display='none';return;
+  }
+  resize();
+  if(loaded[imgIdx])queueSlide();else loadImage(imgIdx);
+  wakeHome();
+}
+homeVisibility=resumeHome;
+particleLayer.addEventListener('webglcontextrestored',wakeHome);
+if(homeActive&&!mobileHome.matches)idleTask(()=>{
+  if(!homeActive||document.hidden||particleRenderer||!stageVisible||mobileHome.matches)return;
+  if(!getPointRenderer())return;
+  particleRenderer.prepare?.(cloud.material);
+  const {a,b}=BCAStudioForms.state();
+  formData(a);
+  idleTask(()=>{if(homeActive&&stageVisible&&!document.hidden)formData(b)});
+});
+mobileHome.addEventListener('change',()=>{
+  placeLayer();W=H=0;mixing=-1;imgTimer=0;
+  cover.replaceChildren();showImage(imgIdx);resumeHome();
+});
+const homeSize=new ResizeObserver(resize);
+homeSize.observe(stage);homeSize.observe(sideS);
+new MutationObserver(wakeHome).observe(veil,{attributes:true,attributeFilter:['class']});
+veil.addEventListener('transitionend',wakeHome);
+document.addEventListener('visibilitychange',resumeHome);
+addEventListener('hashchange',resumeHome);
+stage.addEventListener('pointermove',wakeHome);
+canvas.addEventListener('pointerleave',()=>{imageDirty=true;wakeHome()});
+resumeHome();
 }
 addEventListener('hashchange',initParticleStages);
 initParticleStages();
@@ -2960,11 +3255,12 @@ initParticleStages();
   const key=new T.DirectionalLight(0xb8f5ff,1.7);key.position.set(3,6,5);scene.add(key);
   const rim=new T.DirectionalLight(0x057eac,1.4);rim.position.set(-4,2,-4);scene.add(rim);
   const stage=new T.Group();scene.add(stage);
-  let active=null,raf=0,renderer=null;
+  let active=null,raf=0,renderer=null,hoverTimer=0;
+  const cancelHover=()=>{clearTimeout(hoverTimer);hoverTimer=0};
   const observer=new IntersectionObserver(entries=>{
     for(const entry of entries)if(!entry.isIntersecting && entry.target===active?.thumb)stop();
   });
-  function stop(){cancelAnimationFrame(raf);if(!active)return;
+  function stop(){cancelHover();cancelAnimationFrame(raf);if(!active)return;
     observer.unobserve(active.thumb);
     active.card.parentElement?.querySelector('.arch-model-toggle')?.setAttribute('aria-pressed','false');
     active.thumb.classList.remove('holo-on');renderer.domElement.remove();stage.remove(active.model);depthScene.remove(active.depth);active=null;}
@@ -3006,8 +3302,22 @@ initParticleStages();
       if(active?.card===card)button.setAttribute('aria-pressed','true');
     });
   }
-  document.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse')return;const c=e.target.closest('a.card');if(c)enter(c);});
-  document.addEventListener('pointerout',e=>{if(e.pointerType!=='mouse')return;const c=e.target.closest('a.card');if(c&&active?.card===c&&!c.contains(e.relatedTarget))active.target=0;});
+  document.addEventListener('pointerover',e=>{
+    if(e.pointerType!=='mouse')return;
+    const c=e.target.closest('a.card');
+    if(!c||c.contains(e.relatedTarget))return;
+    cancelHover();
+    if(active?.card===c){active.target=1;return}
+    // Don't construct a model for every card that passes under a stationary cursor.
+    hoverTimer=setTimeout(()=>{if(c.isConnected&&c.matches(':hover'))enter(c)},90);
+  });
+  document.addEventListener('pointerout',e=>{
+    if(e.pointerType!=='mouse')return;
+    const c=e.target.closest('a.card');
+    if(!c||c.contains(e.relatedTarget))return;
+    cancelHover();
+    if(active?.card===c)active.target=0;
+  });
   document.addEventListener('pointermove',e=>{if(!active||e.pointerType!=='mouse')return;const r=active.thumb.getBoundingClientRect();active.mx=Math.max(-.5,Math.min(.5,(e.clientX-r.left)/r.width-.5));active.my=Math.max(-.5,Math.min(.5,(e.clientY-r.top)/r.height-.5));});
   document.addEventListener('focusin',e=>{const c=e.target.closest('a.card');if(!touchDevice&&c)enter(c);});
   document.addEventListener('focusout',e=>{if(active?.card===e.target.closest('a.card'))active.target=0;});

@@ -1,5 +1,5 @@
-import {makeTerrain} from './globe-terrain.js?v=6';
-import {makeSky} from './globe-orbits.js?v=4';
+import {makeTerrain} from './globe-terrain.js?v=7';
+import {makeSky} from './globe-orbits.js?v=5';
 
 // The markers represent cities (or the state for Torii), not building sites.
 const places = [
@@ -49,6 +49,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
   const home=origin?{lat:origin.lat,lon:origin.lon}:{lat:11*rad,lon:-45*rad};
   let lat=home.lat,lon=home.lon,zoom=1,targetZoom=1,target=null;
   let width,height,cx,cy,size,terrain,running=false,frame=0,last=0,hold=0;
+  let faded=false,lastEcho=0;
   let selected=null,region=[],press=null,speed=0,leaveTimer,pointer=null,dirty=true;
   texture.fetchPriority='high';
   texture.decode().then(()=>makeTerrain(canvas,texture,sites)).then(model=>{
@@ -225,6 +226,12 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
   }
   function fadeScene(){
     const progress=embedded()?clamp(scrollY/Math.max(1,height),0,1):0;
+    // The fixed stage fades out before its parent leaves the viewport.
+    // Sleep in this interval and refresh immediately on the way back.
+    if(faded!==(progress===1)){
+      faded=progress===1;
+      if(!faded){dirty=true;last=0;wake()}
+    }
     // Use scroll position rather than time so the field reforms on the way back.
     scatter=motion.matches?0:Math.min(1,progress/.78);
     if(scatter>0||motion.matches)arrival=0;
@@ -257,11 +264,12 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
       terrain.resize(size,span);
       sky.resize(size);
       // Only copy the visible upper section, from the same rendered frame.
-      const w=Math.min(1050,canvas.height);
+      // The reflection is cropped, blurred and much dimmer than the globe.
+      const w=Math.min(768,canvas.height);
       const h=Math.min(w,Math.max(1,Math.ceil(w*((height-cy)/.75-size*.58)/(size*1.96))));
       if(echo.width!==w||echo.height!==h){echo.width=w;echo.height=h}
     }
-    dirty=true;wake();
+    lastEcho=0;dirty=true;wake();
   }
   const resize=new ResizeObserver(measure);
   resize.observe(stage.parentNode);resize.observe(orb);
@@ -276,16 +284,25 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
       site.x=c*Math.sin(dx);site.y=cos*s-sin*z;site.z=depth;
       city.x=cx+radius*site.x;city.y=cy-radius*site.y;
       city.visible=depth>.07&&city.x>9&&city.x<width-9&&city.y>10&&city.y<height-10;
-      city.dot.style.transform=`translate3d(${city.x-18}px,${city.y-18}px,0)`;
+      // Hit testing and the preview leader use exact coordinates. Only move
+      // the transparent keyboard button when it crosses a screen pixel.
+      const left=Math.round(city.x)-18,top=Math.round(city.y)-18;
+      if(left!==city.left||top!==city.top){
+        city.left=left;city.top=top;
+        city.dot.style.transform=`translate3d(${left}px,${top}px,0)`;
+      }
     }
   }
   function wake(){
-    if(running&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);
+    if(running&&!faded&&!frame&&!document.hidden)frame=requestAnimationFrame(draw);
   }
   function draw(time){
     frame=0;
-    if(!running||document.hidden)return;
-    if(time-last<(terrain?.software?40:15)){wake();return}
+    if(!running||faded||document.hidden)return;
+    if(time-last<(terrain?.software?31:15)){wake();return}
+    // Keep the initial shader warm-up, then let the opaque title animate
+    // alone until the first grains actually leave the letters.
+    if(entry.word?.ready&&entry.word.phase===0){last=time;wake();return}
     const dt=Math.min(80,time-last||16);last=time;
     const smooth=motion.matches?1:1-Math.exp(-dt/100);
     const turning=!motion.matches&&!selected&&!press;
@@ -330,11 +347,15 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
         if(word)word.ready=true;
         arrival=Math.max(0,arrival-dt/1370);
         if(cohesion>0||firstWordFrame)sky.render(lat,lon,seconds,cy*2.11/(size*zoom),motion.matches);
-        if((cohesion>0||firstWordFrame)&&cy+size*zoom*.63<height){
+        // A canvas-to-canvas copy can synchronize the GPU with the main
+        // thread. Refresh the soft reflection at half rate during slow spin.
+        const refreshEcho=!lastEcho||time-lastEcho>=31||!moving||press||target||Math.abs(speed)>.000005||zoom!==targetZoom;
+        if(refreshEcho&&(cohesion>0||firstWordFrame)&&cy+size*zoom*.63<height){
           const d=canvas.height;
           reflection.drawImage(canvas,(canvas.width-d)/2,0,d,d*echo.height/echo.width,0,0,echo.width,echo.height);
+          lastEcho=time;
         }
-        orb.classList.add('ready');
+        if(!orb.classList.contains('ready'))orb.classList.add('ready');
       }
       dirty=false;
     }

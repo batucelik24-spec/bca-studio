@@ -182,10 +182,11 @@ const dustVertex=`
     float spark=smoothstep(.976,1.,s);
     float diameter=mix(3.+.7*s+4.9*spark,1.3+1.1*s+1.03*coast+1.2*spark,land);
     float tint=0.;
-    for(int i=0;i<SITE_COUNT;i++){
-      vec3 delta=n-sites[i].xyz;
-      float radius=.028+.021*sites[i].w;
-      tint=max(tint,1.-smoothstep(.1,1.,dot(delta,delta)/(radius*radius)));
+    if(cohesion>0.){
+      for(int i=0;i<SITE_COUNT;i++){
+        vec3 delta=n-sites[i].xyz;
+        tint=max(tint,1.-smoothstep(.1,1.,dot(delta,delta)*sites[i].w));
+      }
     }
     tint*=cohesion;
     shine*=1.+1.65*scatter;
@@ -207,7 +208,9 @@ const dustFragment=`
 
 export async function makeTerrain(canvas,source,sites){
   const T=window.THREE;
-  const opts={alpha:false,antialias:true,powerPreference:'low-power'};
+  // Dust has a soft analytic edge and the surface already renders at
+  // 1.5–2x density. Avoid an additional multisample buffer and resolve.
+  const opts={alpha:false,antialias:false,powerPreference:'low-power'};
   const context=T&&(canvas.getContext('webgl2',opts)||canvas.getContext('webgl',opts));
   if(!context)return softwareTerrain(canvas,source);
   await nextFrame();
@@ -262,7 +265,11 @@ export async function makeTerrain(canvas,source,sites){
   const xyz=field.getAttribute('position');
   const letter=new T.BufferAttribute(new Float32Array(xyz.array.length),3);
   field.setAttribute('letter',letter);
-  globe.add(new T.Points(field,dust));
+  // The camera always faces this globe. Computing a bounding sphere for
+  // every point at first paint cannot cull anything.
+  const grains=new T.Points(field,dust);
+  grains.frustumCulled=false;
+  globe.add(grains);
   return {
     bindWord(word,lat,lon,box){
       mapLetters(xyz.array,3,letter.array,word,lat,lon,box);
@@ -285,7 +292,11 @@ export async function makeTerrain(canvas,source,sites){
       // Compile the surface shaders while the title still covers the stage.
       material.visible=halo.visible=shell>0||phase===0;
       seconds.value=time;
-      sites.forEach(({x,y,z,heat},i)=>colors[i].set(x,y,z,heat));
+      // Compute the inverse squared radius once per site, not once per grain.
+      if(shell>0)for(let i=0;i<sites.length;i++){
+        const {x,y,z,heat}=sites[i],radius=.028+.021*heat;
+        colors[i].set(x,y,z,1/(radius*radius));
+      }
       globe.rotation.set(lat,-lon,0,'XYZ');
       renderer.render(scene,cam);
     }
@@ -295,7 +306,7 @@ export async function makeTerrain(canvas,source,sites){
 // CPU fallback. Anchor each grain to its elevation on the globe and distribute
 // its light across adjacent pixels so slow rotation stays smooth.
 async function softwareTerrain(canvas,source){
-  const ctx=canvas.getContext('2d');
+  const ctx=canvas.getContext('2d',{alpha:false});
   const map=document.createElement('canvas'),w=map.width=source.width,h=map.height=source.height;
   const reader=map.getContext('2d',{willReadFrequently:true});
   reader.drawImage(source,0,0);
@@ -328,7 +339,7 @@ async function softwareTerrain(canvas,source){
   }
   points=points.slice(0,count);
   // Reuse 256 phases to avoid trigonometry per grain on the CPU.
-  let starts;
+  let starts,wasWide=false;
   const drift=new Float32Array(256*2);
   const travel=new Float32Array(256),offset=new Float32Array(256);
   const curl=new Float32Array(256),ripple=new Float32Array(256);
@@ -403,9 +414,18 @@ async function softwareTerrain(canvas,source){
         lights[j+width]+=b*(1-a)*power;
         lights[j+width+1]+=b*a*power;
       }
-      for(let i=0;i<lights.length;i++){
-        const j=i*4;
-        px[j]=px[j+1]=px[j+2]=lights[i]/(1+lights[i]*.002);px[j+3]=255;
+      // The wings of the wide canvas are needed only when particles travel
+      // out of the disk. Clear them once on return, then update the disk.
+      const wide=scatter>0||phase<1;
+      const pad=wide?0:Math.floor((width-size)/2);
+      if(wasWide&&!wide)ctx.clearRect(0,0,width,size);
+      wasWide=wide;
+      for(let row=0;row<lights.length;row+=width){
+        const right=row+width-pad;
+        for(let i=row+pad;i<right;i++){
+          const j=i*4;
+          px[j]=px[j+1]=px[j+2]=lights[i]/(1+lights[i]*.002);px[j+3]=255;
+        }
       }
       // Tint only the grains beneath each project, keeping their spacing.
       for(const {x,y,z,heat=0} of sites){
@@ -422,7 +442,7 @@ async function softwareTerrain(canvas,source){
           }
         }
       }
-      ctx.putImageData(frame,0,0);
+      ctx.putImageData(frame,0,0,pad,0,width-2*pad,size);
     }
   };
 }
