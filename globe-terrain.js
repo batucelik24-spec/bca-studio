@@ -22,6 +22,7 @@ const vertex=`
 const fragment=`
   uniform sampler2D terrain;
   uniform mat3 normalMatrix;
+  uniform float cohesion;
   varying vec3 local;
   varying vec2 tex;
   const vec2 stepUV=vec2(1./4096.,1./2048.);
@@ -45,7 +46,7 @@ const fragment=`
     float rock=.005+.082*bright+.31*relief+.13*max(0.,h-.25);
     float luma=max(.004,rock)*land+coast*(.085+.29*bright);
     luma+=rim*(.05+.24*bright*bright)+pow(1.-max(n.z,0.),1.5)*.055;
-    gl_FragColor=vec4(vec3(luma),1.);
+    gl_FragColor=vec4(vec3(luma*cohesion),1.);
   }
 `;
 
@@ -88,6 +89,7 @@ function pointField(T,source){
 const dustVertex=`
   uniform float scale;
   uniform float seconds;
+  uniform float scatter,reach,cohesion;
   uniform vec4 sites[SITE_COUNT];
   attribute vec4 grain;
   varying vec3 ink;
@@ -104,7 +106,26 @@ const dustVertex=`
     vec2 drift=vec2(sin(wave+seconds*(.76+.34*s)),cos(1.7*wave-seconds*.82));
     float amplitude=mix(.0062,.0036,land)*(1.-.58*coast);
     vec3 displaced=position+amplitude*(east*drift.x+cross(unit,east)*drift.y);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(displaced,1.);
+    vec4 view=modelViewMatrix*vec4(displaced,1.);
+    if(scatter>0.){
+      // Stable per-grain release times. Apply the current in camera space
+      // so both streams always move sideways as the globe rotates.
+      vec3 seed=fract(s*vec3(47.13,179.37,311.79));
+      float t=max(0.,scatter-.32*seed.x);
+      float flow=t*t*(2.4-1.4*t);
+      float curl=sin(7.*n.y+1.6*n.x+.55*seconds);
+      float ripple=sin(17.*n.y-2.1*n.x-.38*seconds);
+      float lane=n.x+.22*curl+.12*ripple+.68*(seed.z-.5);
+      float side=2.*smoothstep(-.46,.46,lane)-1.;
+      float travel=flow*(.29+.87*seed.y);
+      view.x+=reach*travel*(side+.12*ripple);
+      // Draw the poles into the streams too, instead of leaving a horizontal rim.
+      float streamY=.42*n.y+.23*curl+.59*(seed.z-.5);
+      view.y=mix(view.y,streamY,min(1.,travel));
+      // Lift released points clear of the underlying depth surface.
+      view.z+=min(1.05,flow*3.);
+    }
+    gl_Position=projectionMatrix*view;
     vec3 facet=normalMatrix*normalize(unit-6.*(grain.z*east+grain.w*cross(unit,east)));
     vec3 sun=normalize(vec3(.78,.68,.20));
     float light=smoothstep(-.78,.96,dot(n,sun));
@@ -122,6 +143,8 @@ const dustVertex=`
       float radius=.028+.021*sites[i].w;
       tint=max(tint,1.-smoothstep(.1,1.,dot(delta,delta)/(radius*radius)));
     }
+    tint*=cohesion;
+    shine*=1.+1.65*scatter;
     vec3 warm=vec3(1.,.137+.185*s,.023)*(.62+1.19*s);
     ink=mix(vec3(shine),warm,tint)*(1.+.1*drift.y);
     gl_PointSize=max(1.,(diameter+.45*tint)*scale);
@@ -148,13 +171,15 @@ export function makeTerrain(canvas,source,sites){
   tex.wrapS=T.RepeatWrapping;
   tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate=true;
+  const cohesion={value:1},scatter={value:0},reach={value:1};
   const material=new T.ShaderMaterial({
-    uniforms:{terrain:{value:tex}},vertexShader:vertex,fragmentShader:fragment
+    uniforms:{terrain:{value:tex},cohesion},vertexShader:vertex,fragmentShader:fragment
   });
   const scene=new T.Scene(),globe=new T.Group();
   scene.add(globe);
   // A narrow falloff beyond the limb, strongest on the sunlit side.
-  scene.add(new T.Mesh(new T.RingGeometry(.992,1.055,256),new T.ShaderMaterial({
+  const halo=new T.Mesh(new T.RingGeometry(.992,1.055,256),new T.ShaderMaterial({
+    uniforms:{cohesion},
     vertexShader:`
       varying vec2 xy;
       void main(){
@@ -163,15 +188,17 @@ export function makeTerrain(canvas,source,sites){
       }
     `,
     fragmentShader:`
+      uniform float cohesion;
       varying vec2 xy;
       void main(){
         float light=max(0.,dot(vec2(.78,.68),xy));
         float d=max(0.,length(xy)-1.);
         float halo=(.045+.27*light*light)*exp(-94.*d);
-        gl_FragColor=vec4(vec3(halo),1.);
+        gl_FragColor=vec4(vec3(halo*cohesion),1.);
       }
     `,depthWrite:false
-  })));
+  }));
+  scene.add(halo);
   const cam=new T.OrthographicCamera(-1.055,1.055,1.055,-1.055,.01,8);
   cam.position.z=3;
   const slices=matchMedia('(pointer:coarse)').matches?360:560;
@@ -181,18 +208,26 @@ export function makeTerrain(canvas,source,sites){
   const colors=sites.map(()=>new T.Vector4());
   const scale={value:1},seconds={value:0};
   const dust=new T.ShaderMaterial({
-    defines:{SITE_COUNT:sites.length},uniforms:{scale,seconds,sites:{value:colors}},
+    defines:{SITE_COUNT:sites.length},uniforms:{scale,seconds,scatter,reach,cohesion,sites:{value:colors}},
     vertexShader:dustVertex,fragmentShader:dustFragment,
     depthWrite:false,transparent:true,blending:T.AdditiveBlending
   });
   globe.add(new T.Points(pointField(T,source),dust));
   return {
-    resize(size){
-      const pixels=Math.min(1776,Math.round(size*Math.min(Math.max(1.5,devicePixelRatio||1),2)));
-      if(canvas.width!==pixels)renderer.setSize(pixels,pixels,false);
+    resize(size,span){
+      const density=Math.min(Math.max(1.5,devicePixelRatio||1),2);
+      const pixels=Math.round(Math.min(1776,4000/span,size*density));
+      const width=Math.round(pixels*span);
+      if(canvas.width!==width||canvas.height!==pixels)renderer.setSize(width,pixels,false);
+      cam.left=-1.055*span;cam.right=-cam.left;
+      cam.updateProjectionMatrix();
+      reach.value=Math.min(3.75,span*1.22);
       scale.value=pixels/(matchMedia('(pointer:coarse)').matches?574:732);
     },
-    render(lat,lon,sites,time){
+    render(lat,lon,sites,time,progress,shell){
+      scatter.value=progress;
+      cohesion.value=shell;
+      material.visible=halo.visible=shell>0;
       seconds.value=time;
       sites.forEach(({x,y,z,heat},i)=>colors[i].set(x,y,z,heat));
       globe.rotation.set(lat,-lon,0,'XYZ');
@@ -210,7 +245,7 @@ function softwareTerrain(canvas,source){
   reader.drawImage(source,0,0);
   const dem=reader.getImageData(0,0,w,h).data;
   map.width=map.height=0;
-  let seed=131,count=0,size,frame,lights,rim;
+  let seed=131,count=0,size,width,reach,frame,lights,rim;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
   let points=new Float32Array(1100000*4);
   for(let i=0;i<1100000;i++){
@@ -236,44 +271,67 @@ function softwareTerrain(canvas,source){
   points=points.slice(0,count);
   // Reuse 256 phases to avoid trigonometry per grain on the CPU.
   const drift=new Float32Array(256*2);
+  const travel=new Float32Array(256),offset=new Float32Array(256);
+  const curl=new Float32Array(256),ripple=new Float32Array(256);
+  for(let j=0;j<256;j++)offset[j]=rand()-.5;
   return {
     software:true,
-    resize(d){
+    resize(d,span){
       const n=Math.min(840,Math.round(d*Math.min(1.8,devicePixelRatio||1)));
-      if(n===size)return;
-      canvas.width=canvas.height=size=n;
-      frame=ctx.createImageData(n,n);
-      lights=new Float32Array(n*n);
-      rim=new Float32Array(n*n);
-      for(let j=0;j<n*n;j++){
-        const x=(j%n+.5-n/2)*2.11/n,y=(n/2-Math.floor(j/n)-.5)*2.11/n;
+      const cols=Math.round(n*span);
+      if(n===size&&cols===width)return;
+      reach=Math.min(3.75,span*1.22);
+      canvas.width=width=cols;canvas.height=size=n;
+      frame=ctx.createImageData(width,n);
+      lights=new Float32Array(width*n);
+      rim=new Float32Array(width*n);
+      for(let j=0;j<width*n;j++){
+        const x=(j%width+.5-width/2)*2.11/n,y=(n/2-Math.floor(j/width)-.5)*2.11/n;
         const edge=Math.abs(1-Math.sqrt(x*x+y*y)),sun=Math.max(0,.7*x+.7*y);
         rim[j]=(17+85*sun*sun)*Math.exp(-edge*85);
       }
     },
-    render(lat,lon,sites,time){
+    render(lat,lon,sites,time,scatter,cohesion){
+      if(scatter>0)for(let j=0;j<256;j++){
+        const t=Math.max(0,scatter-.32*j/256);
+        travel[j]=t*t*(2.4-1.4*t)*(.29+.87*((j*73)&255)/256);
+        const y=(j-128)/120;
+        curl[j]=Math.sin(7*y+.55*time);
+        ripple[j]=Math.sin(17*y-.38*time);
+      }
       for(let i=0;i<drift.length;i+=2){
         drift[i]=.0036*Math.sin(i*1.31+time*.92);
         drift[i+1]=.0036*Math.cos(i*.47+time*.82);
       }
       const sl=Math.sin(lon),cl=Math.cos(lon),st=Math.sin(lat),ct=Math.cos(lat);
-      const r=size/2.11,mid=(size-1)/2,scale=size/840,px=frame.data;
+      const r=size/2.11,midX=(width-1)/2,midY=(size-1)/2,scale=size/840,px=frame.data;
       const stop=count*scale*scale;
-      lights.set(rim);
+      if(cohesion===1)lights.set(rim);
+      else if(cohesion===0)lights.fill(0);
+      else for(let i=0;i<lights.length;i++)lights[i]=rim[i]*cohesion;
       for(let i=0;i<stop;i+=4){
         const z=points[i]*sl+points[i+2]*cl;
         const depth=ct*z+st*points[i+1];
         if(depth<=0)continue;
         const x=points[i]*cl-points[i+2]*sl,y=ct*points[i+1]-st*z;
         const k=(i>>1)&510;
-        const u=mid+(x+drift[k]*depth)*r,v=mid-(y+drift[k+1]*depth)*r;
-        const j=(v|0)*size+(u|0),a=u-(u|0),b=v-(v|0);
+        let u=midX+(x+drift[k]*depth)*r,v=midY-(y+drift[k+1]*depth)*r;
+        if(scatter>0){
+          const band=(128+y*120)|0,seed=k>>1;
+          const lane=x+.22*curl[band]+.12*ripple[band]+.68*offset[seed];
+          const t=Math.max(0,Math.min(1,.5+lane/.92)),side=2*t*t*(3-2*t)-1;
+          u+=r*reach*travel[seed]*(side+.12*ripple[band]);
+          const streamY=.42*y+.23*curl[band]+.59*offset[seed];
+          v+=Math.min(1,travel[seed])*(midY-r*streamY-v);
+        }
+        if(u<0||v<0||u>=width-1||v>=size-1)continue;
+        const j=(v|0)*width+(u|0),a=u-(u|0),b=v-(v|0);
         const sun=Math.max(0,.7*x+.7*y);
-        const power=points[i+3]*(29+22*sun+28*sun*sun)*Math.min(1,depth*6);
+        const power=points[i+3]*(29+22*sun+28*sun*sun)*Math.min(1,depth*6)*(1+1.65*scatter);
         lights[j]+=(1-b)*(1-a)*power;
         lights[j+1]+=(1-b)*a*power;
-        lights[j+size]+=b*(1-a)*power;
-        lights[j+size+1]+=b*a*power;
+        lights[j+width]+=b*(1-a)*power;
+        lights[j+width+1]+=b*a*power;
       }
       for(let i=0;i<lights.length;i++){
         const j=i*4;
@@ -282,13 +340,13 @@ function softwareTerrain(canvas,source){
       // Tint only the grains beneath each project, keeping their spacing.
       for(const {x,y,z,heat=0} of sites){
         if(z<=0)continue;
-        const cx=mid+x*r,cy=mid-y*r,radius=r*(.023+.019*heat);
-        const fade=Math.min(1,z*7);
+        const cx=midX+x*r,cy=midY-y*r,radius=r*(.023+.019*heat);
+        const fade=cohesion*Math.min(1,z*7);
         for(let t=Math.max(0,Math.ceil(cy-radius));t<=cy+radius&&t<size;t++){
-          for(let l=Math.max(0,Math.ceil(cx-radius));l<=cx+radius&&l<size;l++){
+          for(let l=Math.max(0,Math.ceil(cx-radius));l<=cx+radius&&l<width;l++){
             const w=1-((l-cx)**2+(t-cy)**2)/(radius*radius);
             if(w<=0)continue;
-            const k=t*size+l,j=k*4,f=fade*Math.min(1,w*1.8);
+            const k=t*width+l,j=k*4,f=fade*Math.min(1,w*1.8);
             const red=f*Math.min(255,lights[k]*(5+4*heat)),gray=(1-f)*px[j];
             px[j]=gray+red;px[j+1]=gray+red*.365;px[j+2]=gray+red*.149;
           }

@@ -1,4 +1,4 @@
-import {makeTerrain} from './globe-terrain.js?v=3';
+import {makeTerrain} from './globe-terrain.js?v=4';
 import {makeSky} from './globe-orbits.js?v=4';
 
 // The markers represent cities (or the state for Torii), not building sites.
@@ -35,7 +35,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   let activeLink=null;
   const reflection=echo.getContext('2d');
   const sky=makeSky($('.atlas-sky'),sites);
-  let seconds=0;
+  let seconds=0,scatter=0,cohesion=1;
   const code=new URLSearchParams(location.search).get('place');
   const origin=cities.find(city=>city.works.some(p=>p.code===code));
   const home=origin?{lat:origin.lat,lon:origin.lon}:{lat:11*rad,lon:-45*rad};
@@ -217,8 +217,14 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   }
   function fadeScene(){
     const progress=embedded()?clamp(scrollY/Math.max(1,height),0,1):0;
-    stage.style.opacity=String((1-progress)**2);
-    if(stage.inert!==(progress>.22))stage.inert=progress>.22;
+    // Use scroll position rather than time so the field reforms on the way back.
+    scatter=motion.matches?0:Math.min(1,progress/.78);
+    const t=clamp((scatter-.05)/.36,0,1);
+    cohesion=1-t*t*(3-2*t);
+    orb.style.setProperty('--cohesion',cohesion);
+    stage.style.opacity=String((1-progress)**(motion.matches?2:1.65));
+    const inert=progress>.22||cohesion<.6;
+    if(stage.inert!==inert)stage.inert=inert;
     if(progress>0&&!press){
       if(selected)close();
       hold=0;
@@ -237,10 +243,13 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     cx=width/2;cy=orb.offsetTop;
     size=orb.offsetWidth;
     if(size>0&&terrain){
-      terrain.resize(size);
+      // Give the grains room to travel without resizing the globe or its hit targets.
+      const span=embedded()?clamp(width/size,1,4):1;
+      canvas.style.width=span*100+'%';
+      terrain.resize(size,span);
       sky.resize(size);
       // Only copy the visible upper section, from the same rendered frame.
-      const w=Math.min(1050,canvas.width);
+      const w=Math.min(1050,canvas.height);
       const h=Math.min(w,Math.max(1,Math.ceil(w*((height-cy)/.75-size*.58)/(size*1.96))));
       if(echo.width!==w||echo.height!==h){echo.width=w;echo.height=h}
     }
@@ -294,10 +303,11 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     if((dirty||moving)&&size){
       if(terrain){
         if(moving)seconds+=dt*.001;
-        terrain.render(lat,lon,sites,seconds);
-        sky.render(lat,lon,seconds,cy*2.11/(size*zoom),motion.matches);
-        if(cy+size*zoom*.63<height){
-          reflection.drawImage(canvas,0,0,canvas.width,canvas.width*echo.height/echo.width,0,0,echo.width,echo.height);
+        terrain.render(lat,lon,sites,seconds,scatter,cohesion);
+        if(cohesion>0)sky.render(lat,lon,seconds,cy*2.11/(size*zoom),motion.matches);
+        if(cohesion>0&&cy+size*zoom*.63<height){
+          const d=canvas.height;
+          reflection.drawImage(canvas,(canvas.width-d)/2,0,d,d*echo.height/echo.width,0,0,echo.width,echo.height);
         }
         orb.classList.add('ready');
       }
@@ -402,7 +412,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     hold=performance.now()+1800;wake();
   });
   document.addEventListener('visibilitychange',wake);
-  motion.addEventListener('change',()=>{dirty=true;wake()});
+  motion.addEventListener('change',()=>{fadeScene();dirty=true;wake()});
   return {
     dismiss:close,
     start(){running=true;last=0;hold=performance.now()+800;measure();stage.style.visibility=''},

@@ -733,7 +733,7 @@ html{overflow-wrap:break-word}
 @media(max-width:760px){.arch-evidence{padding-block:40px}.evidence-result,.evidence-figures{grid-template-columns:1fr;gap:24px}.evidence-result{padding:24px}.evidence-figures .evidence-media{height:260px}.evidence-metrics{gap:14px}.evidence-metrics dt{font-size:12px}.evidence-metrics dd{font-size:32px}}
 </style>
 <link rel="stylesheet" href="contact.css?v=20261111-2">
-<link rel="stylesheet" href="architecture-flow.css?v=portfolio-2">
+<link rel="stylesheet" href="architecture-flow.css?v=portfolio-3">
 <link rel="stylesheet" href="urban-hub.css?v=20261105">
 <link rel="stylesheet" href="lab-rig.css?v=20261105">
 
@@ -813,17 +813,20 @@ html{overflow-wrap:break-word}
   </section>
   <div class="wrap" id="arch-catalog">
     <div class="toolbar">
-      <div class="pills" id="filters" role="group" aria-label="Kategoriye göre süz"></div>
       <div class="arch-tools">
         <label class="arch-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
           <input type="search" id="arch-search" autocomplete="off" aria-label="Proje veya konum ara" placeholder="Proje veya konum ara">
         </label>
         <span class="arch-count" id="arch-count" aria-live="polite"></span>
+        <button type="button" id="arch-filter-toggle" aria-controls="filters" aria-expanded="false">
+          <span>Filtreler</span><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="m2 4 4 4 4-4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>
+        </button>
         <div id="arch-layout" role="group" aria-label="Görünüm">
           <button data-layout="grid" aria-pressed="true" aria-label="Galeri görünümü" title="Galeri görünümü"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M2 2h7v7H2zm9 0h7v7h-7zM2 11h7v7H2zm9 0h7v7h-7z"/></svg></button>
           <button data-layout="list" aria-pressed="false" aria-label="Liste görünümü" title="Liste görünümü"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M2 4h16M2 10h16M2 16h16"/></svg></button>
         </div>
       </div>
+      <div class="pills" id="filters" role="group" aria-label="Kategoriye göre süz"></div>
       <div id="arch-empty" hidden><span>Eşleşen proje bulunamadı.</span> <button type="button">Filtreleri temizle</button></div>
     </div>
     <div class="arch-flow" data-layout="grid" id="arch-flow" aria-label="Mimari projeler"></div>
@@ -1361,7 +1364,9 @@ function reveal(root){ if(reduce) return; root.querySelectorAll('.thumb img, .pd
 const CATS = ['Tümü',...SITE.cats];
 Object.assign(window.BCA_EN=window.BCA_EN||{},{
   '3B model':'3D model','Geçit':'Gateway','Kültür':'Culture','Proje veya konum ara':'Search projects or places',
-  'Eşleşen proje bulunamadı.':'No matching projects.', 'Filtreleri temizle':'Clear filters'
+  'Eşleşen proje bulunamadı.':'No matching projects.', 'Filtreleri temizle':'Clear filters',
+  'Filtreler':'Filters','Proje ara':'Search','Ara':'Search',
+  'Galeri görünümü':'Gallery view','Liste görünümü':'List view','Görünüm':'View'
 });
 let cat = 'Tümü', archOpenCode = null, archAnimation = null, archScrollFrame = 0, archMotionId = 0, archGhosts = [], archPendingHologram = null, archHologramBridge = null;
 let archReturnTop = 80;
@@ -1373,10 +1378,35 @@ function resetArchPanel(){
   closeArchProject({animate:false,restore:false});
   if(location.hash.startsWith('#p-')) history.replaceState(history.state,'','#architecture');
 }
+const mobileCatalog=matchMedia('(max-width:760px)');
+const narrowCatalog=matchMedia('(max-width:379px)');
+const filterToggle=$('arch-filter-toggle');
+function setFiltersOpen(open){
+  filterToggle.setAttribute('aria-expanded',String(open));
+}
+function syncCatalogTools(){
+  setFiltersOpen(false);
+  const placeholder=narrowCatalog.matches?'Ara':mobileCatalog.matches?'Proje ara':'Proje veya konum ara';
+  $('arch-search').placeholder=window.BCA_I18N.t(placeholder);
+}
+syncCatalogTools();
+mobileCatalog.addEventListener('change',syncCatalogTools);
+narrowCatalog.addEventListener('change',syncCatalogTools);
+filterToggle.addEventListener('click',()=>setFiltersOpen(filterToggle.getAttribute('aria-expanded')!=='true'));
+$('arch-catalog').addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&filterToggle.getAttribute('aria-expanded')==='true'){
+    setFiltersOpen(false);
+    filterToggle.focus({preventScroll:true});
+  }
+});
 $('filters').addEventListener('click', e=>{
   const b = e.target.closest('button'); if(!b) return;
   resetArchPanel();
   cat = b.dataset.cat; renderArch();
+  if(mobileCatalog.matches){
+    setFiltersOpen(false);
+    filterToggle.focus({preventScroll:true});
+  }
 });
 $('arch-search').addEventListener('input',()=>{resetArchPanel();renderArch();});
 $('arch-empty').querySelector('button').addEventListener('click',()=>{
@@ -1385,8 +1415,10 @@ $('arch-empty').querySelector('button').addEventListener('click',()=>{
 $('arch-layout').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   document.dispatchEvent(new Event('bca-architecture-change'));
-  for(const el of $('arch-layout').children) el.setAttribute('aria-pressed',el===b);
-  $('arch-flow').dataset.layout=b.dataset.layout;
+  // On small screens the list control toggles back to the gallery.
+  const layout=mobileCatalog.matches&&b.getAttribute('aria-pressed')==='true'?'grid':b.dataset.layout;
+  for(const el of $('arch-layout').children) el.setAttribute('aria-pressed',el.dataset.layout===layout);
+  $('arch-flow').dataset.layout=layout;
 });
 function renderArch(){
   const query=normalizeSearch($('arch-search').value.trim());
@@ -1400,6 +1432,8 @@ function renderArch(){
   $('arch-empty').hidden=idx.length>0;
   document.dispatchEvent(new Event('bca-architecture-change'));
   [...$('filters').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.cat===cat));
+  filterToggle.classList.toggle('filtered',cat!=='Tümü');
+  filterToggle.setAttribute('aria-label',window.BCA_I18N.t('Filtreler')+(cat==='Tümü'?'':' · '+window.BCA_I18N.t(cat)));
   $('arch-count').textContent = String(idx.length).padStart(2,'0')+' PROJE';
   $('arch-flow').innerHTML = idx.map(archEntryHTML).join('');
   if(!query)reveal($('arch-flow'));
@@ -1998,10 +2032,10 @@ async function showGlobe(){
   if(!globe){
     if(!$('globe-style')){
       const style=document.createElement('link');
-      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=7';
+      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=8';
       document.head.append(style);
     }
-    const {createGlobe}=await import('./project-globe.js?v=7');
+    const {createGlobe}=await import('./project-globe.js?v=8');
     globe ??= createGlobe($('globe-stage'), {projects:PROJECTS, portfolioMedia, fp});
   }
   if(globeVisible&&!$('v-globe').hidden)globe.start();
