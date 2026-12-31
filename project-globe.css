@@ -1,8 +1,10 @@
-/* Standalone preview. Keep the entire viewport, including safe areas, black. */
+/* The standalone view fills the screen. Architecture scrolls into the catalog. */
 :root[data-view=globe]{scrollbar-gutter:auto}
 :root[data-view=globe] body{transition:none}
-#v-globe{
-  position:fixed;inset:0;overflow:hidden;isolation:isolate;background:#000;color:white;
+:root[data-view=architecture] #globe-stage{touch-action:pan-y pinch-zoom}
+:root[data-view=architecture] #v-globe::after{
+  content:"";position:absolute;inset:90% 0 0;pointer-events:none;
+  background:linear-gradient(transparent,#000);
 }
 #globe-stage{
   position:absolute;inset:0;user-select:none;-webkit-user-select:none;touch-action:none;

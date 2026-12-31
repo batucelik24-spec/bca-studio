@@ -43,6 +43,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     if(running)measure();
   }).catch(error=>{
     console.error('Globe unavailable',error);
+    if(embedded())stage.parentNode.hidden=true;
     stage.parentNode.setAttribute('aria-label',en?'Globe unavailable':'Küre yüklenemedi');
   });
   for(const city of cities){
@@ -226,7 +227,11 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     target={lat:home.lat,lon:lon+Math.atan2(Math.sin(home.lon-lon),Math.cos(home.lon-lon))};
     targetZoom=1;hold=performance.now()+2400;wake();
   }
-  const point=e=>({x:e.clientX,y:e.clientY});
+  const embedded=()=>document.documentElement.dataset.view==='architecture';
+  const point=e=>{
+    const box=stage.getBoundingClientRect();
+    return {x:e.clientX-box.left,y:e.clientY-box.top};
+  };
   const inside=({x,y})=>Math.hypot(x-cx,y-cy)<size*zoom/2.08;
   function nearest({x,y},touch){
     let found=null,dist=touch?23:Math.min(26,14+size*zoom*.014);
@@ -256,6 +261,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     const p=point(e);
     if(press){
       const dx=p.x-press.x,dy=p.y-press.y;
+      if(!press.drag&&press.touch&&embedded()&&Math.abs(dy)>Math.abs(dx))return;
       if(!press.drag&&Math.hypot(dx,dy)<5)return;
       if(!press.drag){press.drag=true;close();stage.dataset.over='drag'}
       const reach=2.65/(size*zoom);
@@ -285,12 +291,14 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
   for(const event of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(event,finish);
   stage.ondblclick=e=>{if(!pop.contains(e.target))reset()};
   stage.addEventListener('wheel',e=>{
+    if(embedded()){if(selected)close();return}
     if(pop.contains(e.target)||e.ctrlKey||!inside(point(e)))return;
     e.preventDefault();close();
     targetZoom=clamp(targetZoom+clamp(-e.deltaY*.0018,-.22,.22),.75,2.5);wake();
   },{passive:false});
   window.addEventListener('keydown',e=>{
-    if(!running||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(!running||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
+    if(embedded()&&!stage.contains(e.target)&&!(selected&&e.key==='Escape'))return;
     if(e.key==='Escape'){close();return}
     if(e.key==='0'){reset();return}
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;

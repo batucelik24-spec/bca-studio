@@ -1,7 +1,14 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>BCA Studio — Batuhan Çelik Architecture &amp; Studio</title>
-<script>if(location.hash==='#globe')document.documentElement.dataset.view='globe';</script>
-<style>:root[data-view=globe],:root[data-view=globe] body{background:#000}:root[data-view=globe] :is(#v-home,body>footer){display:none}</style>
+<script>if(['#globe','#architecture'].includes(location.hash))document.documentElement.dataset.view=location.hash.slice(1);</script>
+<style>
+:root:is([data-view=globe],[data-view=architecture]){background:#000}
+:root[data-view=globe] body{background:#000}
+:root:is([data-view=globe],[data-view=architecture]) #v-home,:root[data-view=globe] body>footer{display:none}
+/* Reserve the first screen before any project links are measured. */
+#v-globe{position:relative;isolation:isolate;height:100vh;height:100svh;overflow:hidden;background:#000;color:#fff}
+:root[data-view=globe] #v-globe{position:fixed;inset:0;height:auto}
+</style>
 <link rel="stylesheet" href="visual-runtime.css?v=20261105-1">
 <meta name="description" content="BCA Studio: Batuhan Çelik Architecture ve Studio. Kamusal yapılar, stadyumlar, yarışma projeleri ile uygulama, yazılım ve yapay zekâ Ar-Ge çalışmaları.">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -786,6 +793,11 @@ html{overflow-wrap:break-word}
   </section>
 </main>
 
+<!-- The same scene opens Architecture and the standalone globe. -->
+<section id="v-globe" class="view" hidden>
+  <div id="globe-stage" translate="no"></div>
+</section>
+
 <!-- ================= ARCHITECTURE ================= -->
 <main id="v-architecture" class="view" hidden>
   <header class="topbar"><div class="wrap">
@@ -816,11 +828,6 @@ html{overflow-wrap:break-word}
     </section>
     <section class="cta-band"><h2 data-edit="arch.cta.title">Bir proje mi düşünüyorsunuz?</h2><p data-edit="arch.cta.text">Yazın, birlikte konuşalım. <a class="sel" href="mailto:info@bcastud.io">info@bcastud.io</a></p></section>
   </div>
-</main>
-
-<!-- Standalone atlas preview. Only #globe loads the renderer and terrain. -->
-<main id="v-globe" class="view" hidden>
-  <div id="globe-stage" translate="no"></div>
 </main>
 
 <!-- ================= PROJECT ================= -->
@@ -1876,7 +1883,7 @@ function renderProject(i){
   $('pd-next').setAttribute('href', '#'+projCtx+'-'+nx.code);
   $('px-ctx').textContent = st ? 'Stüdyo' : 'Mimarlık';
   if(history.state?.fromGlobe){
-    $('px-back').setAttribute('href','#globe');
+    $('px-back').setAttribute('href',history.state.fromGlobe==='architecture'?'#architecture':'#globe');
     $('px-back').textContent = DOC.lang==='en' ? '‹ Globe' : '‹ Dünya';
   }else{
     $('px-back').setAttribute('href', st ? '#studio' : '#architecture'); $('px-back').textContent = st ? '‹ Stüdyo' : '‹ Tüm projeler';
@@ -1955,38 +1962,44 @@ $('px-down').addEventListener('click', e=>{ e.preventDefault(); e.stopPropagatio
 let homeActive = true, studioActive = false;
 const viewOf = h => (h === 'architecture' || h === 'studio' || h === 'globe') ? h : (/^[ps]-/.test(h) ? 'project' : 'home');
 let projCtx = 'p';
-let globe;
+let globe,globeVisible=false;
 async function showGlobe(){
   if(!globe){
     if(!$('globe-style')){
       const style=document.createElement('link');
-      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=2';
+      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=3';
       document.head.append(style);
     }
-    const {createGlobe}=await import('./project-globe.js?v=2');
+    const {createGlobe}=await import('./project-globe.js?v=3');
     globe ??= createGlobe($('globe-stage'), {projects:PROJECTS, portfolioMedia, fp});
   }
-  if(DOC.dataset.view==='globe') globe.start();
+  if(globeVisible&&!$('v-globe').hidden)globe.start();
 }
+// Leave the renderer idle while browsing the portfolio below the globe.
+const globeObserver=new IntersectionObserver(([entry])=>{
+  globeVisible=entry.isIntersecting;
+  if(!globeVisible||$('v-globe').hidden){globe?.stop();return}
+  showGlobe().catch(error=>{
+    console.error(error);
+    if(DOC.dataset.view==='architecture')$('v-globe').hidden=true;
+    else $('globe-stage').textContent=DOC.lang==='en'?'Unable to load the atlas. Please reload the page.':'Atlas yüklenemedi. Lütfen sayfayı yenileyin.';
+  });
+});
+globeObserver.observe($('v-globe'));
 function route(){
   resetProjectFilm();
   const h = location.hash.slice(1),previous=DOC.dataset.view;
   let view = viewOf(h),i=view==='project'?P(h.slice(2)):-1;
   if(i>=0 && PROJECTS[i].hidden) i=-1;
-  if(previous==='globe' && i>=0)history.replaceState({...history.state,fromGlobe:true},'');
   const inline=h.startsWith('p-')&&i>=0&&!PROJECTS[i].studio&&!history.state?.fromGlobe;
   if(view==='project'){projCtx=h[0];if(i<0)view=projCtx==='s'?'studio':'architecture';}
   if(inline)view='architecture';
   if(!inline&&view!=='architecture')closeArchProject({animate:false,restore:false});
   DOC.dataset.tone = view === 'project' && projCtx === 's' ? 'light' : '';
-  ['home','architecture','studio','globe'].forEach(v=>{ $('v-'+v).hidden = v !== view; });
+  ['home','architecture','studio'].forEach(v=>{ $('v-'+v).hidden = v !== view; });
+  $('v-globe').hidden=view!=='architecture'&&view!=='globe';
   DOC.dataset.view = view;
   homeActive = view === 'home'; studioActive = view === 'studio';
-  if(view==='globe')showGlobe().catch(error=>{
-    console.error(error);
-    $('globe-stage').textContent=DOC.lang==='en'?'Unable to load the atlas. Please reload the page.':'Atlas yüklenemedi. Lütfen sayfayı yenileyin.';
-  });
-  else globe?.stop();
   if(inline){openArchProject(i,{animate:previous==='architecture'});return;}
   if(view==='architecture'){
     if(archOpenCode)closeArchProject();else projectPane.hidden=true;
@@ -2191,9 +2204,16 @@ document.addEventListener('click', e=>{
   const h = a.getAttribute('href').slice(1), cur = DOC.dataset.view, dv = viewOf(h);
   if(dv === 'home' && cur === 'home') return;              /* anchors within the home page scroll natively */
   e.preventDefault();
+  if(a.closest('#globe-stage')&&dv==='project'){
+    history.pushState({fromGlobe:cur},'',a.hash);
+    route();return;
+  }
+  if(cur==='architecture'&&h==='architecture'&&!archOpenCode){
+    $('v-architecture').scrollIntoView({behavior:reduce?'instant':'smooth'});return;
+  }
   if(h === location.hash.slice(1)) return;
-  if(dv==='globe' || cur==='globe'){ location.hash=h; return; }
-  if(cur==='architecture'&&(h==='architecture'||h.startsWith('p-'))){location.hash=h;return;}
+  if(dv==='architecture'||dv==='globe'||cur==='globe'){ location.hash=h; return; }
+  if(cur==='architecture'&&h.startsWith('p-')){location.hash=h;return;}
   navigate(h, e.clientX || null, e.clientY || null);
 });
 
