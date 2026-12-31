@@ -1,5 +1,5 @@
 import {makeTerrain} from './globe-terrain.js?v=3';
-import {makeSky} from './globe-orbits.js?v=2';
+import {makeSky} from './globe-orbits.js?v=3';
 
 // The markers represent cities (or the state for Torii), not building sites.
 const places = [
@@ -124,6 +124,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp}){
     }
     const links=region.flatMap(item=>item.links);
     pop.setAttribute('aria-label',region.map(item=>item.label).join(' · '));
+    links.forEach((link,index)=>link.style.setProperty('--order',index));
     pop.replaceChildren(...links);
     pop.hidden=false;pop.scrollTop=0;placePreview();reveal();
   }

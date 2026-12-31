@@ -18,7 +18,8 @@ export function makeSky(canvas,sites){
       size:.62+.72*light+1.16*light**11,power:.17+.71*light**3
     };
   });
-  let w,h,radius,scale,count,route=null,next=.7,previous='';
+  const routes=[];
+  let w,h,radius,scale,count,next=.45,previous='';
   function resize(size){
     w=canvas.clientWidth;h=canvas.clientHeight;
     if(!w||!h)return;
@@ -54,37 +55,45 @@ export function makeSky(canvas,sites){
       }
     }
   }
-  function choose(time){
-    let best=0;
+  const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+  const near=(a,b)=>dot(a,b)>.994;
+  function launch(time){
+    let best=0,choice=null;
     for(let i=0;i<sites.length;i++)for(let j=i+1;j<sites.length;j++){
       const a=sites[i],b=sites[j],depth=Math.min(a.z,b.z);
       if(depth<.085)continue;
-      const dot=a.x*b.x+a.y*b.y+a.z*b.z;
-      if(dot>.981||dot<-.99)continue;
-      const id=i+'-'+j,angle=Math.acos(dot);
-      const score=(id===previous ? .06 : 1)*(.3+depth)*Math.sqrt(angle)*(.15+random());
+      const cosine=dot(a,b);
+      if(cosine>.981||cosine<-.99)continue;
+      const id=i+'-'+j;
+      if(routes.some(r=>r.id===id))continue;
+      // Prefer separate regions. When several cities share a skyline, let
+      // two routes travel at different heights in opposite directions.
+      const parallel=routes.filter(r=>(near(a,r.start)&&near(b,r.end))||(near(b,r.start)&&near(a,r.end)));
+      if(parallel.length>=2)continue;
+      const angle=Math.acos(cosine);
+      const score=(id===previous ? .06 : 1)*(parallel.length ? .09 : 1)*(.3+depth)*Math.sqrt(angle)*(.15+random());
       if(score<=best)continue;
       best=score;
-      const [start,end]=a.x<=b.x?[a,b]:[b,a];
-      route={start,end,id,angle,born:time,duration:2.5+angle*.55};
+      choice={a,b,id,angle,other:parallel[0]};
     }
-    if(!route){next=time+.6;return}
-    previous=route.id;
-    next=time+route.duration+.85+random()*1.2;
+    if(!choice){next=time+.24;return}
+    const {a,b,id,angle,other}=choice;
+    const reverse=other?near(a,other.start):random()<.5;
+    const low=other?!other.low:random()<.33;
+    routes.push({start:reverse?b:a,end:reverse?a:b,id,angle,low,born:time,duration:2.5+angle*.55});
+    previous=id;
+    next=time+.92+random()*.58;
   }
-  function link(time,above){
-    if(!route&&time>=next)choose(time);
-    if(!route)return;
-    const {start:a,end:b,angle,born,duration}=route;
+  function link(route,time,above){
+    const {start:a,end:b,angle,born,duration,low}=route;
     const t=(time-born)/duration;
     const visibility=smooth((Math.min(a.z,b.z)-.015)*7);
-    if(t>=1||visibility===0){route=null;return}
     // Spherical interpolation follows the shorter great circle. Raise the
     // middle of the path while keeping both ends on their original sites.
     const sine=Math.sin(angle);
     const midY=(a.y+b.y)/(2*Math.cos(angle/2));
     const clearance=Math.max(0,(above-.03)/Math.max(.1,midY)-1);
-    const height=Math.min(.21,.04+.13*angle,clearance);
+    const height=Math.min(.21,.04+.13*angle,clearance)*(low ? .54 : 1);
     const head=1-(1-saturate(t/.60))**1.48,tail=smooth((t-.66)/.34);
     const opacity=visibility*smooth(t/.12)*smooth((1-t)/.37);
     const steps=Math.ceil(104*(head-tail))+1;
@@ -108,7 +117,14 @@ export function makeSky(canvas,sites){
     if(!radius)return;
     ctx.clearRect(-w/2,-h/2,w,h);
     dust(lat,lon,time,above);
-    if(!still)link(time,above);
+    if(!still){
+      for(let i=routes.length-1;i>=0;i--){
+        const r=routes[i];
+        if(time-r.born>=r.duration||Math.min(r.start.z,r.end.z)<=.015)routes.splice(i,1);
+      }
+      if(routes.length<3&&time>=next)launch(time);
+      for(const route of routes)link(route,time,above);
+    }
     ctx.globalAlpha=1;
   }
   return {resize,render};
