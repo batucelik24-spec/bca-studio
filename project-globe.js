@@ -1,4 +1,4 @@
-import {makeTerrain} from './globe-terrain.js?v=5';
+import {makeTerrain} from './globe-terrain.js?v=6';
 import {makeSky} from './globe-orbits.js?v=4';
 
 // The markers represent cities (or the state for Torii), not building sites.
@@ -12,7 +12,7 @@ const places = [
   ['Taşkent','Tashkent','Özbekistan','Uzbekistan',41.31,69.28,['OPR','TAS']]
 ];
 const rad=Math.PI/180, clamp=(x,min,max)=>Math.max(min,Math.min(x,max));
-export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry,wordFlight}){
+export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
   const en=document.documentElement.lang==='en';
   const cities=places.map(([tr,eng,ct,ce,lat,lon,ids])=>({
     label:en?eng+', '+ce:tr+', '+ct, lat:lat*rad, lon:lon*rad, site:{x:0,y:0,z:0,heat:0},
@@ -36,9 +36,9 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry,word
   const reflection=echo.getContext('2d');
   const sky=makeSky($('.atlas-sky'),sites);
   let seconds=0,scatter=0,arrival=0,cohesion=1;
-  function setCohesion(value){
+  function setCohesion(value,surface=1){
     const t=clamp((value-.05)/.36,0,1);
-    const next=1-t*t*(3-2*t);
+    const next=surface*(1-t*t*(3-2*t));
     if(next!==cohesion){
       cohesion=next;
       orb.style.setProperty('--cohesion',cohesion);
@@ -51,7 +51,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry,word
   let width,height,cx,cy,size,terrain,running=false,frame=0,last=0,hold=0;
   let selected=null,region=[],press=null,speed=0,leaveTimer,pointer=null,dirty=true;
   texture.fetchPriority='high';
-  Promise.all([texture.decode(),wordFlight]).then(()=>makeTerrain(canvas,texture,sites)).then(model=>{
+  texture.decode().then(()=>makeTerrain(canvas,texture,sites)).then(model=>{
     terrain=model;
     if(running)measure();
   }).catch(error=>{
@@ -318,11 +318,19 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry,word
           arrival=moving&&!scatter&&!press?Math.sqrt(amount):0;
         }
         const spread=Math.max(scatter,arrival*arrival);
-        setCohesion(spread);
-        terrain.render(lat,lon,sites,seconds,spread,cohesion);
+        const word=entry.word;
+        const firstWordFrame=word&&!word.ready;
+        if(firstWordFrame)terrain.bindWord(word,lat,lon,orb.getBoundingClientRect());
+        const phase=word&&!scatter?word.phase:1;
+        // Let the grains form the silhouette before easing in the relief, routes
+        // and reflection. The same field keeps rotating after the title leaves.
+        const u=clamp((phase-.63)/.37,0,1);
+        setCohesion(spread,u*u*(3-2*u));
+        terrain.render(lat,lon,sites,seconds,spread,cohesion,phase);
+        if(word)word.ready=true;
         arrival=Math.max(0,arrival-dt/1370);
-        if(cohesion>0)sky.render(lat,lon,seconds,cy*2.11/(size*zoom),motion.matches);
-        if(cohesion>0&&cy+size*zoom*.63<height){
+        if(cohesion>0||firstWordFrame)sky.render(lat,lon,seconds,cy*2.11/(size*zoom),motion.matches);
+        if((cohesion>0||firstWordFrame)&&cy+size*zoom*.63<height){
           const d=canvas.height;
           reflection.drawImage(canvas,(canvas.width-d)/2,0,d,d*echo.height/echo.width,0,0,echo.width,echo.height);
         }

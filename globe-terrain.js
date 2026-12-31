@@ -90,10 +90,42 @@ async function pointField(T,source){
   return geo;
 }
 
+// Assign the visible terrain grains to the letters in screen order. A small
+// histogram keeps the cost linear even for the full-resolution hemisphere.
+// Each title dot follows one real grain, with its neighbours unfurling beside it.
+function mapLetters(field,stride,starts,word,lat,lon,box){
+  const dots=word.dots.slice().sort((a,b)=>a.tx-b.tx);
+  const c=Math.cos(lon),s=Math.sin(lon),ct=Math.cos(lat),st=Math.sin(lat);
+  const bins=new Uint32Array(256),keys=new Uint8Array(field.length/stride);
+  const cx=box.left+box.width/2,cy=box.top+box.height/2,r=box.height/2.11;
+  let count=0;
+  for(let i=0,j=0;i<field.length;i+=stride,j++){
+    const x=field[i]*c-field[i+2]*s,z=field[i+2]*c+field[i]*s;
+    if(ct*z+st*field[i+1]<0)continue;
+    const key=Math.min(255,Math.max(1,128+Math.floor(113*x)+(j%21)-10));
+    keys[j]=key;bins[key]++;count++;
+  }
+  let offset=0;
+  for(let b=1;b<bins.length;b++){
+    const size=bins[b];bins[b]=offset;offset+=size;
+  }
+  for(let i=0,j=0;i<field.length;i+=stride,j++){
+    const key=keys[j],slot=key?Math.floor(bins[key]++*dots.length/count):j%dots.length;
+    const p=dots[slot];
+    starts[j*3]=(p.tx-cx)/r;
+    starts[j*3+1]=(cy-p.ty)/r;
+    starts[j*3+2]=p.r;
+    if(key&&!word.late){
+      p.wx=field[i];p.wy=field[i+1];p.wz=field[i+2];
+    }
+  }
+}
+
 const dustVertex=`
   uniform float scale;
   uniform float seconds;
-  uniform float scatter,reach,cohesion;
+  uniform float scatter,reach,cohesion,formation;
+  attribute vec3 letter;
   uniform vec4 sites[SITE_COUNT];
   attribute vec4 grain;
   varying vec3 ink;
@@ -111,6 +143,14 @@ const dustVertex=`
     float amplitude=mix(.0062,.0036,land)*(1.-.58*coast);
     vec3 displaced=position+amplitude*(east*drift.x+cross(unit,east)*drift.y);
     vec4 view=modelViewMatrix*vec4(displaced,1.);
+    // Follow the same stagger and curved path as the title renderer.
+    // Once settled the original surface positions and depth test take over.
+    if(formation<1.){
+      float f=smoothstep(.18*letter.z,.82+.18*letter.z,formation);
+      vec2 bend=vec2(view.y,view.x+.5-letter.z)*(.18*sin(3.14159265*f));
+      view.xy=mix(letter.xy,view.xy,f)+bend;
+      view.z=mix(-1.7,view.z,smoothstep(.92,1.,f));
+    }
     if(scatter>0.){
       // Stable per-grain release times. Apply the current in camera space
       // so both streams always move sideways as the globe rotates.
@@ -211,15 +251,23 @@ export async function makeTerrain(canvas,source,sites){
   geo.rotateY(-Math.PI/2);
   globe.add(new T.Mesh(geo,material));
   const colors=sites.map(()=>new T.Vector4());
-  const scale={value:1},seconds={value:0};
+  const scale={value:1},seconds={value:0},formation={value:1};
   const dust=new T.ShaderMaterial({
-    defines:{SITE_COUNT:sites.length},uniforms:{scale,seconds,scatter,reach,cohesion,sites:{value:colors}},
+    defines:{SITE_COUNT:sites.length},uniforms:{scale,seconds,scatter,reach,cohesion,formation,sites:{value:colors}},
     vertexShader:dustVertex,fragmentShader:dustFragment,
     depthWrite:false,transparent:true,blending:T.AdditiveBlending
   });
   await nextFrame();
-  globe.add(new T.Points(await pointField(T,source),dust));
+  const field=await pointField(T,source);
+  const xyz=field.getAttribute('position');
+  const letter=new T.BufferAttribute(new Float32Array(xyz.array.length),3);
+  field.setAttribute('letter',letter);
+  globe.add(new T.Points(field,dust));
   return {
+    bindWord(word,lat,lon,box){
+      mapLetters(xyz.array,3,letter.array,word,lat,lon,box);
+      letter.needsUpdate=true;
+    },
     resize(size,span){
       const density=Math.min(Math.max(1.5,devicePixelRatio||1),2);
       const pixels=Math.round(Math.min(1776,4000/span,size*density));
@@ -230,10 +278,12 @@ export async function makeTerrain(canvas,source,sites){
       reach.value=Math.min(3.75,span*1.22);
       scale.value=pixels/(matchMedia('(pointer:coarse)').matches?574:732);
     },
-    render(lat,lon,sites,time,progress,shell){
+    render(lat,lon,sites,time,progress,shell,phase){
+      formation.value=phase;
       scatter.value=progress;
       cohesion.value=shell;
-      material.visible=halo.visible=shell>0;
+      // Compile the surface shaders while the title still covers the stage.
+      material.visible=halo.visible=shell>0||phase===0;
       seconds.value=time;
       sites.forEach(({x,y,z,heat},i)=>colors[i].set(x,y,z,heat));
       globe.rotation.set(lat,-lon,0,'XYZ');
@@ -278,12 +328,17 @@ async function softwareTerrain(canvas,source){
   }
   points=points.slice(0,count);
   // Reuse 256 phases to avoid trigonometry per grain on the CPU.
+  let starts;
   const drift=new Float32Array(256*2);
   const travel=new Float32Array(256),offset=new Float32Array(256);
   const curl=new Float32Array(256),ripple=new Float32Array(256);
   for(let j=0;j<256;j++)offset[j]=rand()-.5;
   return {
     software:true,
+    bindWord(word,lat,lon,box){
+      starts??=new Float32Array(count/4*3);
+      mapLetters(points,4,starts,word,lat,lon,box);
+    },
     resize(d,span){
       const n=Math.min(840,Math.round(d*Math.min(1.8,devicePixelRatio||1)));
       const cols=Math.round(n*span);
@@ -299,7 +354,7 @@ async function softwareTerrain(canvas,source){
         rim[j]=(17+85*sun*sun)*Math.exp(-edge*85);
       }
     },
-    render(lat,lon,sites,time,scatter,cohesion){
+    render(lat,lon,sites,time,scatter,cohesion,phase){
       if(scatter>0)for(let j=0;j<256;j++){
         const t=Math.max(0,scatter-.32*j/256);
         travel[j]=t*t*(2.4-1.4*t)*(.29+.87*((j*73)&255)/256);
@@ -324,6 +379,13 @@ async function softwareTerrain(canvas,source){
         const x=points[i]*cl-points[i+2]*sl,y=ct*points[i+1]-st*z;
         const k=(i>>1)&510;
         let u=midX+(x+drift[k]*depth)*r,v=midY-(y+drift[k+1]*depth)*r;
+        if(phase<1&&starts){
+          const j=i/4*3,delay=starts[j+2];
+          const t=Math.max(0,Math.min(1,(phase-.18*delay)/.82)),f=t*t*(3-2*t);
+          const bend=Math.sin(Math.PI*f)*.18;
+          u=midX+r*(starts[j]*(1-f)+(x+drift[k]*depth)*f+bend*y);
+          v=midY-r*(starts[j+1]*(1-f)+(y+drift[k+1]*depth)*f+bend*(x+.5-delay));
+        }
         if(scatter>0){
           const band=(128+y*120)|0,seed=k>>1;
           const lane=x+.22*curl[band]+.12*ripple[band]+.68*offset[seed];
