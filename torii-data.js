@@ -1,10 +1,11 @@
-/* Torii Gate — the cover is a visualisation. Location and build year unconfirmed. */
+/* Torii Gate — the cover is a visualisation. Only the state is confirmed. */
 (() => {
   const cover = 'img/torii/gate-2240.webp';
   const project = {
     code: 'TOR', studio: false, name: 'Torii Gate', kind: 'Ahşap geçit',
     img: cover, thumb: 'img/torii/gate-640.webp',
     facts: [
+      ['Konum', 'New Jersey, ABD'],
       ['Durum', 'İnşa edildi'],
       ['Malzeme', 'Ahşap'],
       ['Kapsam', 'Tasarım, imalat ve montaj kılavuzu']
@@ -40,6 +41,7 @@
   window.BCATorii = {project, media, sheet: {info: [0], concept: [1], detail: [2], ddg}};
   Object.assign(window.BCA_EN = window.BCA_EN || {}, {
     [project.kind]: 'Timber gateway',
+    'New Jersey, ABD': 'New Jersey, USA',
     'Durum': 'Status', 'İnşa edildi': 'Built', 'Malzeme': 'Material', 'Ahşap': 'Timber',
     'Kapsam': 'Scope', 'Tasarım, imalat ve montaj kılavuzu': 'Design and illustrated fabrication and assembly guide',
     [project.line]: 'A timber gateway built from a four-sheet guide.',
