@@ -28,7 +28,8 @@
 @keyframes arch-content-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 .arch-panel.is-opening .px-title,.arch-panel.is-opening .px-hud{animation:arch-content-in .6s .2s both}
 .arch-panel.is-opening .arch-detail-bar,.arch-panel.is-opening .px-shade{animation:arch-content-in .45s .16s both}
-.arch-panel.has-hologram-bridge .px-title,.arch-panel.has-hologram-bridge .px-hud{animation-delay:.65s}
+.arch-panel.has-hologram-bridge .px-title,.arch-panel.has-hologram-bridge .px-hud{animation-duration:.32s;animation-delay:.94s}
+.arch-panel.has-hologram-bridge .px-shade{animation-duration:.35s;animation-delay:.9s}
 .arch-panel.has-hologram-bridge .arch-detail-bar{animation-delay:.38s}
 .arch-panel.is-closing .px-title,.arch-panel.is-closing .px-hud,.arch-panel.is-closing .arch-detail-bar{opacity:0;transition:opacity .18s}
 .arch-panel-content{min-width:0}

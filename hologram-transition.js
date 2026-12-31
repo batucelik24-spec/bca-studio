@@ -60,26 +60,34 @@
         }`
     });
     const scene=new T.Scene(),points=new T.Points(geometry,material);points.frustumCulled=false;scene.add(points);
-    const flatCamera=new T.Camera();let frame=0,disposed=false,canvas=null;
-    return {count,reveal,mount(cover,from,to,duration){
+    const flatCamera=new T.Camera();let frame=0,disposed=false,canvas=null,coverAnimation;
+    return {count,reveal,source:image.currentSrc||image.src,mount(cover,from,to,duration){
       canvas=renderer.domElement;renderer.setSize(to.width,to.height,false);renderer.setClearColor(0x020b12);
-      canvas.className='arch-morph-cover arch-particle-bridge';canvas.style.cssText=cover.style.cssText;canvas.style.zIndex='6';
+      canvas.className='arch-morph-cover arch-particle-bridge';
+      Object.assign(canvas.style,{left:cover.offsetLeft+'px',top:cover.offsetTop+'px',width:to.width+'px',height:to.height+'px',zIndex:'auto'});
       canvas.dataset.transition='xyz-to-cover';canvas.dataset.points=String(count);canvas.dataset.progress='0';
       cover.after(canvas);
-      const animation=cover.getAnimations()[0];if(animation)canvas.animate(animation.effect.getKeyframes(),{duration,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
+      // The real cover stays under the particles throughout. Only the canvas goes away.
+      const frames=[
+        {transformOrigin:'0 0',translate:(from.left-to.left)+'px '+(from.top-to.top)+'px',scale:(from.width/to.width)+' '+(from.height/to.height),borderRadius:'12px'},
+        {transformOrigin:'0 0',translate:'0px 0px',scale:'1 1',borderRadius:'0px'}
+      ];
+      const timing={duration,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'};
+      coverAnimation=cover.animate(frames,timing);
+      canvas.animate(frames,timing);
       const dpr=renderer.getPixelRatio();uniforms.uSourceScale.value=dpr*to.width/from.width;uniforms.uPixelSize.value=to.width/columns*dpr*1.65;
       const ia=image.naturalWidth/image.naturalHeight,va=to.width/to.height,sx=Math.min(1,va/ia),sy=Math.min(1,ia/va);
       const pos=(image.style.objectPosition||'50% 50%').split(' ').map(x=>parseFloat(x)/100);
       uniforms.uCrop.value.set(sx,sy,(1-sx)*(Number.isFinite(pos[0])?pos[0]:.5),(1-sy)*(1-(Number.isFinite(pos[1])?pos[1]:.5)));
       const start=performance.now();
       function draw(now){
-        if(disposed)return;const t=Math.min(1,(now-start)/duration);uniforms.uProgress.value=t;
+        if(disposed)return;const t=Math.max(0,Math.min(1,(now-start)/duration));uniforms.uProgress.value=t;
         canvas.dataset.progress=t.toFixed(2);canvas.style.opacity=(Math.min(1,opacity+smooth(0,.18,t))*(1-smooth(.79,1,t))).toFixed(3);
         renderer.autoClear=true;renderer.render(scene,flatCamera);if(t<1)frame=requestAnimationFrame(draw);
       }
       draw(start);
     },dispose(){
-      if(disposed)return;disposed=true;cancelAnimationFrame(frame);geometry.dispose();material.dispose();texture.dispose();
+      if(disposed)return;disposed=true;cancelAnimationFrame(frame);coverAnimation?.cancel();geometry.dispose();material.dispose();texture.dispose();
       if(canvas){canvas.getAnimations().forEach(a=>a.cancel());canvas.remove();canvas.className='holo';canvas.style.cssText='';delete canvas.dataset.transition;delete canvas.dataset.points;delete canvas.dataset.progress;}
     }};
   }};

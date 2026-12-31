@@ -733,7 +733,7 @@ html{overflow-wrap:break-word}
 @media(max-width:760px){.arch-evidence{padding-block:40px}.evidence-result,.evidence-figures{grid-template-columns:1fr;gap:24px}.evidence-result{padding:24px}.evidence-figures .evidence-media{height:260px}.evidence-metrics{gap:14px}.evidence-metrics dt{font-size:12px}.evidence-metrics dd{font-size:32px}}
 </style>
 <link rel="stylesheet" href="contact.css?v=20261111-2">
-<link rel="stylesheet" href="architecture-flow.css?v=portfolio-1">
+<link rel="stylesheet" href="architecture-flow.css?v=portfolio-2">
 <link rel="stylesheet" href="urban-hub.css?v=20261105">
 <link rel="stylesheet" href="lab-rig.css?v=20261105">
 
@@ -1044,7 +1044,7 @@ html{overflow-wrap:break-word}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="holograms.js?v=mass-2"></script>
-<script src="hologram-transition.js?v=scan-1"></script>
+<script src="hologram-transition.js?v=scan-2"></script>
 <link rel="stylesheet" href="pace.css?v=20261102">
 <link rel="stylesheet" href="studio-particles.css?v=studio-7">
 <script src="pace-data.js?v=20261102"></script>
@@ -1401,15 +1401,17 @@ function renderArch(){
   document.dispatchEvent(new Event('bca-architecture-change'));
   [...$('filters').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.cat===cat));
   $('arch-count').textContent = String(idx.length).padStart(2,'0')+' PROJE';
-  $('arch-flow').innerHTML = idx.map((i,n)=>{const p=PROJECTS[i], loc=factOf(p,'Konum')||factOf(p,'Proje konumu');
-    return '<section class="arch-entry" id="arch-entry-'+p.code+'">'+
+  $('arch-flow').innerHTML = idx.map(archEntryHTML).join('');
+  if(!query)reveal($('arch-flow'));
+}
+function archEntryHTML(i,n){
+  const p=PROJECTS[i], loc=factOf(p,'Konum')||factOf(p,'Proje konumu');
+  return '<section class="arch-entry" id="arch-entry-'+p.code+'">'+
       '<a class="arch-trigger card" id="arch-trigger-'+p.code+'" href="#p-'+p.code+'" aria-expanded="false" aria-controls="arch-panel-'+p.code+'" aria-label="'+escapeAttr(p.name)+' — proje detayları">'+
       '<div class="meta"><span class="arch-index">'+String(n+1).padStart(2,'0')+(p.year && p.year!=='—'?' / '+p.year:'')+'</span><h2>'+p.name+'</h2><span class="kind">'+p.kind+'</span>'+(loc?'<span class="arch-location">'+loc+'</span>':'')+'</div>'+
       '<div class="thumb"><img src="'+p.img+'"'+imageVariants(p.img,'(max-width: 760px) 90vw, 700px')+' alt="" loading="lazy" style="object-position:'+fp(p.img)+'"></div><span class="arch-toggle-icon" aria-hidden="true">+</span></a>'+
       (touchDevice&&!reduce&&window.BCAHolograms?.codes.includes(p.code)?'<button type="button" class="arch-model-toggle" aria-pressed="false" aria-label="3B model"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7 12 12 21 7M12 12V22"/></svg></button>':'')+
       '<div class="arch-panel" id="arch-panel-'+p.code+'" role="region" aria-label="'+escapeAttr(p.name)+' detayları" hidden><div class="arch-detail-bar"><span>'+p.name+'</span></div><div class="arch-panel-content"></div></div></section>';
-  }).join('');
-  if(!query)reveal($('arch-flow'));
 }
 renderArch();
 function cancelArchMotion(){
@@ -1427,6 +1429,10 @@ function releaseArchProject(){
   projectPane.hidden=true;projectPane.classList.remove('inline-project');projectDock.after(projectPane);
   panel.hidden=true;panel.inert=false;panel.style.height='';panel.classList.remove('is-animating','is-opening','is-closing','has-hologram-bridge');
   entry.classList.remove('is-open','is-closing');const trigger=entry.querySelector('.arch-trigger');trigger.hidden=false;trigger.setAttribute('aria-expanded','false');
+  if(entry.hasAttribute('data-temporary')){
+    entry.remove();
+    $('arch-empty').hidden=!!$('arch-flow').childElementCount;
+  }
   archOpenCode=null;syncArchFloat();
 }
 function morphArchCover(panel,from,to,source,duration,closing=false){
@@ -1441,7 +1447,15 @@ function morphArchCover(panel,from,to,source,duration,closing=false){
 function openArchProject(i,{animate=true,align=true}={}){
   const p=PROJECTS[i];
   if(archOpenCode===p.code&&!$('arch-entry-'+p.code).classList.contains('is-closing'))return;
-  if(!$('arch-entry-'+p.code)){releaseArchProject();cat='Tümü';$('arch-search').value='';renderArch();}
+  if(!$('arch-entry-'+p.code)){
+    releaseArchProject();
+    if(p.studio){
+      // A Studio-only location gets the same inline panel without changing the archive.
+      $('arch-empty').hidden=true;
+      $('arch-flow').insertAdjacentHTML('afterbegin',archEntryHTML(i,0));
+      $('arch-entry-'+p.code).setAttribute('data-temporary','');
+    }else{cat='Tümü';$('arch-search').value='';renderArch();}
+  }
   const entry=$('arch-entry-'+p.code),before=entry.getBoundingClientRect().top;
   if(archOpenCode){releaseArchProject();scrollTo({top:scrollY+entry.getBoundingClientRect().top-before,behavior:'instant'});}
   cancelArchMotion();archOpenCode=p.code;
@@ -1450,16 +1464,16 @@ function openArchProject(i,{animate=true,align=true}={}){
   archReturnTop=Math.max(80,Math.min(before,innerHeight*.3));
   entry.classList.add('is-open');trigger.setAttribute('aria-expanded','true');trigger.hidden=true;panel.hidden=false;panel.inert=false;
   panel.querySelector('.arch-panel-content').append(projectPane);projectPane.classList.add('inline-project');projectPane.hidden=false;
-  renderProject(i);
+  const bridge=archPendingHologram;archPendingHologram=null;
+  renderProject(i,bridge?.source);
   $('px-credits').classList.toggle('is-entering',animate&&!reduce);
   syncArchFloat();if(animate)setTimeout(()=>{if(archOpenCode===p.code)$('arch-float').focus({preventScroll:true});},120);
-  const bridge=archPendingHologram;archPendingHologram=null;
   if(animate&&!reduce){
     const token=archMotionId,height=panel.offsetHeight,startHeight=Math.max(0,rowHeight-(entry.offsetHeight-height)),duration=bridge?1280:720;panel.classList.add('is-animating','is-opening');
-    const to=$('px-hero-img').getBoundingClientRect(),ghost=morphArchCover(panel,from,to,cover,duration);
+    const hero=$('px-hero-img'),to=hero.getBoundingClientRect();
     panel.classList.toggle('has-hologram-bridge',!!bridge);
-    if(bridge){archHologramBridge=bridge;bridge.mount(ghost,from,to,duration);panel.dataset.lastTransition='hologram-to-cover';panel.dataset.transitionPoints=String(bridge.count);panel.dataset.sourceReveal=bridge.reveal.toFixed(3);}
-    else panel.dataset.lastTransition='cover-expand';
+    if(bridge){archHologramBridge=bridge;bridge.mount(hero,from,to,duration);panel.dataset.lastTransition='hologram-to-cover';panel.dataset.transitionPoints=String(bridge.count);panel.dataset.sourceReveal=bridge.reveal.toFixed(3);}
+    else {morphArchCover(panel,from,to,cover,duration);panel.dataset.lastTransition='cover-expand';}
     const ghostMeta=meta.cloneNode(true),box=panel.getBoundingClientRect();ghostMeta.className='arch-morph-meta';ghostMeta.setAttribute('aria-hidden','true');
     Object.assign(ghostMeta.style,{left:(metaRect.left-box.left)+'px',top:(metaRect.top-box.top)+'px',width:metaRect.width+'px'});panel.append(ghostMeta);archGhosts.push(ghostMeta);
     ghostMeta.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-12px)'}],{duration:200,fill:'both'});
@@ -1477,7 +1491,15 @@ function closeArchProject({animate=true,restore=true}={}){
   cancelArchMotion();
   trigger.setAttribute('aria-expanded','false');entry.classList.add('is-closing');panel.inert=true;syncArchFloat(true);
   $('px-credits').classList.remove('is-entering');$('px-credits').classList.add('is-leaving');
-  const finish=()=>{releaseArchProject();if(restore){scrollTo({top:Math.max(0,scrollY+entry.getBoundingClientRect().top-archReturnTop),behavior:'instant'});trigger.focus({preventScroll:true});}if(!reduce)trigger.querySelector('.meta').animate([{opacity:0},{opacity:1}],{duration:220});};
+  const finish=()=>{
+    releaseArchProject();
+    if(restore){
+      const row=entry.isConnected?entry:$('arch-flow');
+      scrollTo({top:Math.max(0,scrollY+row.getBoundingClientRect().top-archReturnTop),behavior:'instant'});
+      (entry.isConnected?trigger:$('arch-flow').querySelector('.arch-trigger')||$('arch-empty').querySelector('button')).focus({preventScroll:true});
+    }
+    if(entry.isConnected&&!reduce)trigger.querySelector('.meta').animate([{opacity:0},{opacity:1}],{duration:220});
+  };
   if(!animate||reduce||$('arch-flow').dataset.layout==='grid'){finish();return;}
   const token=archMotionId;panel.classList.remove('is-opening');panel.classList.add('is-animating','is-closing');
   trigger.hidden=false;Object.assign(trigger.style,{position:'absolute',left:'0',top:'0',width:'100%'});
@@ -1808,7 +1830,7 @@ function renderProjectFilm(p){
   $('px-film').hidden=false;
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)$('px-video').pause();});
-function renderProject(i){
+function renderProject(i,particleSource){
   window.BCA_VISUAL?.beforeRender();
   projIdx = i; const p = PROJECTS[i], S = SHEETS[p.code] || {info:[0], concept:[], detail:[], cdg:[], ddg:[]};
   $('v-project').dataset.project=p.code;
@@ -1820,14 +1842,22 @@ function renderProject(i){
   heroSec.classList.toggle('product-cover',p.code==='ABR'||p.code==='PCE');
   heroSec.classList.toggle('pace-cover',p.code==='PCE');
   heroSec.classList.toggle('lab-cover',p.code==='AUL');
-  hero.src = p.img; hero.alt = p.name; hero.style.objectPosition = fp(p.img);
+  hero.alt = p.name; hero.style.objectPosition = fp(p.img);
   const heroMedia=portfolioMedia[p.img];
   if(p.code==='TOR' && heroMedia?.caption) hero.alt=heroMedia.caption;
-  if(heroMedia){hero.srcset=heroMedia.variants.map(v=>v[0]+' '+v[1]+'w').join(', ');hero.sizes='100vw';}
-  else {hero.removeAttribute('srcset');hero.removeAttribute('sizes');}
-  $('px-hero-bg').src = heroMedia ? heroMedia.variants[Math.min(1,heroMedia.variants.length-1)][0] : p.img;
+  // Keep the exact texture the particle cloud resolves into, even on high-DPI screens.
+  if(!particleSource&&heroMedia){
+    hero.sizes='100vw';hero.srcset=heroMedia.variants.map(v=>v[0]+' '+v[1]+'w').join(', ');
+  }else {hero.removeAttribute('srcset');hero.removeAttribute('sizes');}
+  const src=particleSource||p.img;
+  if(hero.getAttribute('src')!==src)hero.src=src;
   const fitHero = ()=>{ const ia = hero.naturalWidth / hero.naturalHeight, va = heroSec.clientWidth / Math.max(1,heroSec.clientHeight);
-    const tall = !['PCE','AUL'].includes(p.code) && !!ia && va > 1.05 && ia < va*0.72 && !WIDE_ONLY.includes(p.img); heroSec.classList.toggle('tall', tall); $('px-bar').classList.toggle('ink', (tall || ['ABR','PCE','AUL'].includes(p.code)) && DOC.dataset.tone === 'light'); };
+    const tall = !['PCE','AUL'].includes(p.code) && !!ia && va > 1.05 && ia < va*0.72 && !WIDE_ONLY.includes(p.img);
+    if(tall){
+      const bg=$('px-hero-bg'),back=particleSource||heroMedia?.variants[1]?.[0]||p.img;
+      if(bg.getAttribute('src')!==back)bg.src=back;
+    }
+    heroSec.classList.toggle('tall', tall); $('px-bar').classList.toggle('ink', (tall || ['ABR','PCE','AUL'].includes(p.code)) && DOC.dataset.tone === 'light'); };
   heroSec.classList.remove('tall'); hero.onload = fitHero; if(hero.complete && hero.naturalWidth) fitHero();
   heroSec._fit = fitHero;
 
@@ -1888,12 +1918,7 @@ function renderProject(i){
   const list = (st ? studioWorks() : PROJECTS.filter(q=>!q.studio)).filter(q=>q && !q.hidden), nx = list[(list.indexOf(p) + 1) % list.length] || p;
   $('pd-next').setAttribute('href', '#'+projCtx+'-'+nx.code);
   $('px-ctx').textContent = st ? 'Stüdyo' : 'Mimarlık';
-  if(history.state?.fromGlobe){
-    $('px-back').setAttribute('href',history.state.fromGlobe==='architecture'?'#architecture':'#globe');
-    $('px-back').textContent = DOC.lang==='en' ? '‹ Globe' : '‹ Dünya';
-  }else{
-    $('px-back').setAttribute('href', st ? '#studio' : '#architecture'); $('px-back').textContent = st ? '‹ Stüdyo' : '‹ Tüm projeler';
-  }
+  $('px-back').setAttribute('href', st ? '#studio' : '#architecture'); $('px-back').textContent = st ? '‹ Stüdyo' : '‹ Tüm projeler';
   $('px-other').setAttribute('href', st ? '#architecture' : '#studio'); $('px-other').textContent = st ? 'Mimarlık ›' : 'Stüdyo ›'; $('pd-next-name').textContent = nx.name; $('pd-next-img').src = nx.img; $('pd-next-img').style.objectPosition = fp(nx.img);
   window.BCA_VISUAL?.render();
 }
@@ -1973,10 +1998,10 @@ async function showGlobe(){
   if(!globe){
     if(!$('globe-style')){
       const style=document.createElement('link');
-      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=5';
+      style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=6';
       document.head.append(style);
     }
-    const {createGlobe}=await import('./project-globe.js?v=4');
+    const {createGlobe}=await import('./project-globe.js?v=5');
     globe ??= createGlobe($('globe-stage'), {projects:PROJECTS, portfolioMedia, fp});
   }
   if(globeVisible&&!$('v-globe').hidden)globe.start();
@@ -1997,7 +2022,7 @@ function route(){
   const h = location.hash.slice(1),previous=DOC.dataset.view;
   let view = viewOf(h),i=view==='project'?P(h.slice(2)):-1;
   if(i>=0 && PROJECTS[i].hidden) i=-1;
-  const inline=h.startsWith('p-')&&i>=0&&!PROJECTS[i].studio&&!history.state?.fromGlobe;
+  const inline=h.startsWith('p-')&&i>=0;
   if(view==='project'){projCtx=h[0];if(i<0)view=projCtx==='s'?'studio':'architecture';}
   if(inline)view='architecture';
   if(!inline&&view!=='architecture')closeArchProject({animate:false,restore:false});
@@ -2212,8 +2237,11 @@ document.addEventListener('click', e=>{
   if(dv === 'home' && cur === 'home') return;              /* anchors within the home page scroll natively */
   e.preventDefault();
   if(a.closest('#globe-stage')&&dv==='project'){
-    history.pushState({fromGlobe:cur},'',a.hash);
-    route();return;
+    globe?.dismiss();
+    if(archOpenCode===h.slice(2)){
+      $('arch-entry-'+archOpenCode).scrollIntoView({behavior:reduce?'instant':'smooth'});
+    }else location.hash=h;
+    return;
   }
   if(cur==='architecture'&&h==='architecture'&&!archOpenCode){
     $('arch-catalog').scrollIntoView({behavior:reduce?'instant':'smooth'});return;

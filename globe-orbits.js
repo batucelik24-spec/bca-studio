@@ -18,7 +18,7 @@ export function makeSky(canvas,sites){
       size:.62+.72*light+1.16*light**11,power:.17+.71*light**3
     };
   });
-  let w,h,radius,scale,count,route=null,next=1.05,previous='';
+  let w,h,radius,scale,count,route=null,next=.7,previous='';
   function resize(size){
     w=canvas.clientWidth;h=canvas.clientHeight;
     if(!w||!h)return;
@@ -66,11 +66,11 @@ export function makeSky(canvas,sites){
       if(score<=best)continue;
       best=score;
       const [start,end]=a.x<=b.x?[a,b]:[b,a];
-      route={start,end,id,angle,born:time,duration:2.8+angle*.68};
+      route={start,end,id,angle,born:time,duration:2.5+angle*.55};
     }
     if(!route){next=time+.6;return}
     previous=route.id;
-    next=time+route.duration+3.1+random()*2.6;
+    next=time+route.duration+.85+random()*1.2;
   }
   function link(time,above){
     if(!route&&time>=next)choose(time);
@@ -84,7 +84,7 @@ export function makeSky(canvas,sites){
     const sine=Math.sin(angle);
     const midY=(a.y+b.y)/(2*Math.cos(angle/2));
     const clearance=Math.max(0,(above-.03)/Math.max(.1,midY)-1);
-    const height=Math.min(.36,.06+.22*angle,clearance);
+    const height=Math.min(.21,.04+.13*angle,clearance);
     const head=1-(1-saturate(t/.60))**1.48,tail=smooth((t-.66)/.34);
     const opacity=visibility*smooth(t/.12)*smooth((1-t)/.37);
     const steps=Math.ceil(104*(head-tail))+1;
