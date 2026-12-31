@@ -718,8 +718,8 @@ html{overflow-wrap:break-word}
 
 
 
-/* On touch screens both destinations are visible and tappable from the start. */
-.mobile-about,.mobile-arrow,#mobile-cover{display:none}
+/* On touch screens the brief greeting reveals both destinations together. */
+.mobile-about,.mobile-arrow,#mobile-scene{display:none}
 #stage.home-still #scene{background:linear-gradient(#0005,#0004),var(--stage-photo) center/cover no-repeat}
 #stage.home-still .side{opacity:1!important}
 #stage.home-still:has(.welcome:not(.gone)) .stage-logo{color:#181819}
@@ -730,11 +730,15 @@ html{overflow-wrap:break-word}
    --bar:clamp(60px,8.2svh,78px);
    --pad:clamp(17px,5.5vw,28px);
    background:#fff;color:#181819;display:grid;
-   grid-template-rows:var(--bar) minmax(0,1.12fr) minmax(0,1fr) clamp(48px,6.8svh,68px);
+   grid-template-rows:var(--bar) minmax(0,1fr) clamp(48px,6.8svh,68px);
    height:100svh;height:calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
    min-height:458px;max-height:none;border-radius:0;
  }
- #stage #scene,#stage .stage-shade,#stage #welcome,#stage .scroll-cue .track{display:none}
+ #stage #scene,#stage .stage-shade,#stage .scroll-cue .track{display:none}
+ #stage #welcome.gone{pointer-events:none;transition:opacity .45s ease,visibility 0s linear .45s}
+ #stage .hello .hw{transition-duration:.48s,.32s}
+ :root:not(.hello-wait) #stage .hw.intro{animation:hello-in .48s cubic-bezier(.22,1,.36,1)}
+ @keyframes hello-in{from{opacity:0;transform:translateY(55%)}}
  #stage .stage-logo{height:31px;top:calc(var(--bar)/2);transform:translate(-50%,-50%);color:#181819}
  #stage .contact-trigger.on-stage,#stage .lang-switch.on-stage{top:0;height:var(--bar);font-size:13px}
  #stage .contact-trigger.on-stage{left:8px}
@@ -742,44 +746,46 @@ html{overflow-wrap:break-word}
  #stage .lang-switch a{display:grid;place-items:center;min-width:29px;min-height:44px;opacity:.66}
  #stage .lang-switch a[aria-current]{opacity:1}
  #stage .side{
-   position:relative;inset:auto;transform:none;max-width:none;min-width:0;
-   flex-direction:row;align-items:center;align-self:stretch;justify-content:space-between;
-   padding:0 var(--pad) var(--pad);border-radius:18px;overflow:hidden;isolation:isolate;
-   opacity:1!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+   grid-row:2;grid-column:1;position:relative;inset:auto;transform:none;
+   align-self:end;align-items:center;flex-direction:row;gap:clamp(6px,2vw,12px);
+   min-height:64px;max-width:none;padding:var(--pad);border-radius:0;
+   color:#fff;opacity:1!important;transition:color .14s;
+   touch-action:manipulation;-webkit-tap-highlight-color:transparent;
  }
- #stage .side.l{grid-row:2;color:white;background:#1e2123}
- #stage .side.r{grid-row:3;margin-top:10px;color:#181819;background:#f5f5f6}
- #stage .side strong,#stage .mobile-arrow{align-self:flex-end;position:relative;z-index:2}
- #stage .side strong{font-size:clamp(33px,10.9vw,53px);letter-spacing:-.038em;line-height:1.04}
+ #stage .side.l{justify-self:start}
+ #stage .side.r{justify-self:end}
+ #stage .side strong{font-size:clamp(25px,7.8vw,48px);letter-spacing:-.035em;line-height:1.1}
  #stage .side span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #stage .mobile-arrow{display:block;width:clamp(24px,7.3vw,35px);margin-bottom:5px;transition:transform .2s}
+ #stage .mobile-arrow{display:block;width:clamp(16px,4.9vw,28px);transition:transform .2s}
  #stage .side:active .mobile-arrow{transform:translate(3px,-3px)}
- #stage .side:focus-visible{outline-offset:-4px}
- #mobile-cover,#mobile-cover img,#stage .side::before,#stage .side #home-cloud{
-   display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none
+ #stage .side:focus-visible{outline-offset:-5px}
+ #mobile-scene{
+   grid-row:2;grid-column:1;display:block;position:relative;isolation:isolate;
+   overflow:hidden;border-radius:20px;background:#f6f6f7;pointer-events:none;
  }
+ #mobile-cover,#mobile-cover img,#mobile-scene #home-cloud{
+   display:block;position:absolute;inset:0;width:100%;height:100%
+ }
+ #mobile-cover{z-index:1;background:#202123}
+ #mobile-cover:empty{display:none}
  #mobile-cover img{object-fit:cover}
- #mobile-cover img+img{animation:home-image-in 1s ease both}
- @keyframes home-image-in{from{opacity:0}to{opacity:1}}
- #stage .side::before{content:'';z-index:1;background:linear-gradient(transparent 42%,rgba(0,0,0,.12) 59%,rgba(0,0,0,.68))}
- #stage .side.r::before{background:linear-gradient(transparent 65%,rgba(245,245,246,.95) 96%)}
- #stage .side #home-cloud{z-index:0}
- #stage.still-form .side.r::after{
-   content:"";position:absolute;inset:2% 9% 17%;
+ #mobile-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 58%,rgba(0,0,0,.12) 72%,rgba(0,0,0,.76))}
+ #mobile-scene #home-cloud{z-index:0}
+ #mobile-scene.ink~.side,#mobile-scene:has(#mobile-cover:empty)~.side{color:#181819}
+ #stage.still-form #mobile-scene::before{
+   content:"";position:absolute;inset:3% 4% 13%;
    --butterfly:url(studio-still.webp?v=studio-6) center/contain no-repeat;
    background:var(--butterfly),var(--butterfly),var(--butterfly);filter:brightness(.3)
  }
- #stage .scroll-cue{grid-row:4;position:relative;inset:auto;transform:none;flex-direction:row;justify-content:center;gap:12px;opacity:1}
+ #stage .scroll-cue{grid-row:3;position:relative;inset:auto;transform:none;flex-direction:row;justify-content:center;gap:12px;opacity:1}
  .mobile-about{display:inline;font-size:14px}
  #stage .scroll-cue i{position:relative;height:13px;opacity:1}
  #stage .scroll-cue i::after{content:'';position:absolute;bottom:0;left:-3px;width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
 }
 @media (orientation:landscape) and (max-height:520px) and (max-width:960px) and (pointer:coarse),
        (orientation:landscape) and (max-height:520px) and (max-width:760px){
- .stage-wrap .stage{--bar:50px;--pad:16px;min-height:310px;grid-template-columns:1fr 1fr;column-gap:10px;grid-template-rows:var(--bar) 1fr 40px}
- #stage .side.r{grid-row:2;grid-column:2;margin:0}
+ .stage-wrap .stage{--bar:50px;--pad:16px;min-height:310px;grid-template-rows:var(--bar) minmax(0,1fr) 40px}
  #stage .side strong{font-size:clamp(24px,4.5vw,36px)}
- #stage .scroll-cue{grid-row:3;grid-column:1/-1}
  #stage .mobile-arrow{width:22px}
 }
 
@@ -846,12 +852,13 @@ html{overflow-wrap:break-word}
       <button type="button" class="contact-trigger on-stage" data-contact-open data-ve-ui aria-haspopup="dialog" aria-controls="contact-panel" translate="no">Contact</button>
 
       <div class="stage-shade" id="stage-shade" aria-hidden="true"></div>
-      <a class="side l" id="side-a" href="#architecture"><div id="mobile-cover" aria-hidden="true"></div><strong>Mimarlık</strong><span>Projeleri gör ›</span><svg class="mobile-arrow" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 24 24 4M5 4h19v19" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <div id="mobile-scene" aria-hidden="true"><div id="mobile-cover"></div></div>
+      <a class="side l" id="side-a" href="#architecture"><strong>Mimarlık</strong><span>Projeleri gör ›</span><svg class="mobile-arrow" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 24 24 4M5 4h19v19" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
       <a class="side r" id="side-s" href="#studio"><strong>Stüdyo</strong><span>Stüdyo’yu keşfet ›</span><svg class="mobile-arrow" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 24 24 4M5 4h19v19" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
       <a class="scroll-cue" href="#about" id="cue"><span class="track">Keşfet</span><span class="mobile-about">Hakkımızda</span><i></i></a>
 
       <div class="welcome" id="welcome">
-        <h1 class="hello" id="hello" translate="no" aria-label="Merhaba"><span class="hw is-on">Merhaba</span></h1>
+        <h1 class="hello" id="hello" translate="no" aria-label="Merhaba"><span class="hw is-on intro">Merhaba</span></h1>
       </div>
     </section>
   </div>
@@ -2462,7 +2469,7 @@ function navigate(h, ox, oy){
     }
     if(!swapped && t >= SWAP){
       swapped = true;
-      if(view === 'home') $('welcome').classList.remove('gone');
+      if(view === 'home'&&!mobileHome.matches) $('welcome').classList.remove('gone');
       if(location.hash.slice(1) === h) route(); else location.hash = h;
     }
     // The word itself becomes the rotating Earth. Read the live orientation
@@ -2575,8 +2582,12 @@ document.addEventListener('click', e=>{
 
 /* ---------- welcome veil: lifts on hover (or tap), returns after the pointer leaves ---------- */
 const stage = $('stage'), veil = $('welcome');
-let veilTimer = null;
-const lift = ()=>{ clearTimeout(veilTimer); veil.classList.add('gone'); };
+let veilTimer = null, greetingTimer = null;
+const lift = ()=>{
+  clearTimeout(veilTimer);
+  clearTimeout(greetingTimer);
+  veil.classList.add('gone');
+};
 /* on first load the greetings get a few turns before the pointer can open the stage */
 const VEIL_HOLD = 4200, veilFrom = performance.now();
 let pointerIn = false, veilWait = 0;
@@ -2585,9 +2596,9 @@ const hoverLift = ()=>{
   if(left <= 0) return lift();
   clearTimeout(veilWait); veilWait = setTimeout(()=>{ if(pointerIn) lift(); }, left);
 };
-stage.addEventListener('pointerenter', e=>{ if(e.pointerType === 'mouse' && innerWidth > 760){ pointerIn = true; hoverLift(); } });
-stage.addEventListener('pointermove', e=>{ if(e.pointerType === 'mouse' && innerWidth > 760 && !pointerIn){ pointerIn = true; hoverLift(); } });
-stage.addEventListener('pointerleave', e=>{ if(e.pointerType !== 'mouse' || innerWidth <= 760) return; pointerIn = false; clearTimeout(veilWait); veilTimer = setTimeout(()=>{ veil.classList.remove('gone'); target = 0; }, 1400); });
+stage.addEventListener('pointerenter', e=>{ if(e.pointerType === 'mouse' && !mobileHome.matches){ pointerIn = true; hoverLift(); } });
+stage.addEventListener('pointermove', e=>{ if(e.pointerType === 'mouse' && !mobileHome.matches && !pointerIn){ pointerIn = true; hoverLift(); } });
+stage.addEventListener('pointerleave', e=>{ if(e.pointerType !== 'mouse' || mobileHome.matches) return; pointerIn = false; clearTimeout(veilWait); veilTimer = setTimeout(()=>{ veil.classList.remove('gone'); target = 0; }, 1400); });
 veil.addEventListener('click', lift);
 /* "Merhaba" in many languages: each word rises in from below and leaves upward */
 (function hello(){
@@ -2604,6 +2615,26 @@ veil.addEventListener('click', lift);
     if(old){ old.classList.remove('is-on'); old.classList.add('is-out'); setTimeout(()=>old.remove(), 900); }
   };
   show(true);
+  if(mobileHome.matches){
+    // Play once on landing. Return trips and direct links stay immediately usable.
+    if(reduce || !homeActive || (location.hash && location.hash !== '#home')){
+      lift();
+    }else{
+      function startGreeting(){
+        if(veil.classList.contains('gone'))return;
+        if(DOC.classList.contains('hello-wait')||DOC.classList.contains('i18n-wait')){
+          requestAnimationFrame(startGreeting);
+          return;
+        }
+        greetingTimer = setTimeout(()=>{
+          i = DOC.lang === 'en' ? 0 : 1;
+          show(false);
+        }, 760);
+        veilTimer = setTimeout(lift, 1550);
+      }
+      requestAnimationFrame(startGreeting);
+    }
+  }
   if(reduce) return;
   setInterval(()=>{ if(document.hidden || mobileHome.matches || veil.classList.contains('gone') || !homeActive || !stageVisible) return; i = (i+1) % HELLO.length; show(false); }, 1700);
 })();
@@ -2629,7 +2660,6 @@ function nextWelcomeImage(previous = -1){
 }
 let target = 0, prog = 0, imgIdx = nextWelcomeImage();
 
-if(mobileHome.matches)lift();
 mobileHome.addEventListener('change',()=>{
   target=prog=0;
   lift();
@@ -2914,12 +2944,13 @@ const particleLayer = document.createElement('canvas');
 particleLayer.setAttribute('aria-hidden','true');
 particleLayer.id='home-cloud';
 particleLayer.setAttribute('data-layer','forms');
+const mobileScene=$('mobile-scene');
 const mobileInk=pMat.clone();
 mobileInk.defines={STUDIO_STAGE:1};
 mobileInk.uniforms.uProg.value=1;
 function placeLayer(){
   const compact=mobileHome.matches;
-  (compact?sideS:document.body).append(particleLayer);
+  (compact?mobileScene:document.body).append(particleLayer);
   cloud.material=compact?mobileInk:pMat;
   particleLayer.style.opacity='';
   particleLayer.style.display='none';
@@ -3011,8 +3042,7 @@ function mobileSlide(i){
   const image=loaded[i].tex.image;
   if(image.parentElement===cover)return;
   image.style.objectPosition=fp(IMAGES[i].src);
-  cover.append(image);
-  while(cover.childElementCount>2)cover.firstElementChild.remove();
+  cover.replaceChildren(image);
 }
 function coverOf(i){ const L = loaded[i]; if(!L) return new THREE.Vector2(1,1); const pa = PW/PH, ia = L.aspect; return pa > ia ? new THREE.Vector2(1, ia/pa) : new THREE.Vector2(pa/ia, 1); }
 function focusOf(i){
@@ -3051,7 +3081,7 @@ function showImage(i){
 
 let W=0,H=0;
 function resize(){
-  const compact=mobileHome.matches,box=compact?sideS:stage;
+  const compact=mobileHome.matches,box=compact?mobileScene:stage;
   const w=box.clientWidth,h=box.clientHeight;
   if(!w||!h||(W===w&&H===h))return;
   W=w;H=h;particleWidth=0;
@@ -3112,6 +3142,33 @@ let imgTimer = 0, mixing = -1, rot = 0;
 let nextImgIdx = nextWelcomeImage(imgIdx);
 const clock=new THREE.Clock();
 let frameId=0,lastDraw=0;
+function advanceImage(){
+  if(nextImgIdx===imgIdx||!loaded[nextImgIdx])return;
+  const old=imgIdx;
+  imgIdx=nextImgIdx;
+  showImage(imgIdx);
+  loaded[old].tex.dispose();
+  loaded[old]=null;
+  queueSlide();
+}
+
+// Both mobile links stay in place as the same surface changes from photograph
+// to point cloud. Swap the photograph only when completely hidden.
+const MOBILE_PHOTO=3.2, MOBILE_BLEND=1.15, MOBILE_FORM=3.25;
+let mobileReady=false, inkAmount=0;
+function mobileFrame(dt){
+  if(reduce||!loaded[imgIdx]||!veil.classList.contains('gone'))return;
+  imgTimer+=dt;
+  if(imgTimer>=MOBILE_PHOTO+MOBILE_BLEND+MOBILE_FORM){
+    advanceImage();
+    imgTimer=-MOBILE_BLEND;
+  }
+  const ink=smooth(0,MOBILE_BLEND,imgTimer<0?-imgTimer:imgTimer-MOBILE_PHOTO);
+  if(ink===inkAmount)return;
+  inkAmount=ink;
+  cover.style.opacity=(1-ink).toFixed(3);
+  mobileScene.classList.toggle('ink',ink>.42);
+}
 function wakeHome(){
   if(!frameId&&homeActive&&stageVisible&&!document.hidden)frameId=requestAnimationFrame(frame);
 }
@@ -3137,25 +3194,27 @@ function frame(now){
     }
   }
 
-  if(!reduce&&IMAGES.length-failed.size>1&&loaded[imgIdx]){
+  if(compact){
+    mobileFrame(dt);
+    if(mobileReady&&inkAmount===0&&loaded[imgIdx]){
+      if(!reduce&&veil.classList.contains('gone'))wakeHome();
+      return;
+    }
+  }else if(!reduce&&IMAGES.length-failed.size>1&&loaded[imgIdx]){
     if(mixing<0){
       imgTimer+=dt;
       if(imgTimer>IMAGE_HOLD&&loaded[nextImgIdx]&&nextImgIdx!==imgIdx){
-        if(compact)mobileSlide(nextImgIdx);
-        else{
-          imgMat.uniforms.uB.value=loaded[nextImgIdx].tex;
-          imgMat.uniforms.uCovB.value=coverOf(nextImgIdx);
-          imgMat.uniforms.uFocB.value=focusOf(nextImgIdx);
-        }
+        imgMat.uniforms.uB.value=loaded[nextImgIdx].tex;
+        imgMat.uniforms.uCovB.value=coverOf(nextImgIdx);
+        imgMat.uniforms.uFocB.value=focusOf(nextImgIdx);
         mixing=0;
       }
     }else{
       mixing+=dt/IMAGE_FADE;
       imgMat.uniforms.uMix.value=Math.min(1,mixing);
       if(mixing>=1){
-        const old=imgIdx;imgIdx=nextImgIdx;showImage(imgIdx);
-        loaded[old].tex.image.remove();loaded[old].tex.dispose();loaded[old]=null;
-        mixing=-1;imgTimer=0;queueSlide();
+        advanceImage();
+        mixing=-1;imgTimer=0;
       }
     }
   }
@@ -3191,6 +3250,7 @@ function frame(now){
     u.uScale.value=fit*(scales[state.a]+(scales[state.b]-scales[state.a])*bl);
     u.uHalfW.value=PH*W/H/2;
     u.uPos.value.set(.08,.05,0);
+    if(loaded[imgIdx])u.uMorph.value+=2.8*(1-inkAmount);
   }else{
     const La=LAYOUT[state.a],Lb=LAYOUT[state.b];
     const narrow=W<900,fit=Math.min(1,PW/12.5);
@@ -3206,7 +3266,9 @@ function frame(now){
   }
   u.uTime.value=t;
   const painted=renderFreeParticles(compact);
-  if(!reduce||!painted)wakeHome();
+  if(compact)mobileReady=painted;
+  // Prepare the first frame behind the greeting. The veil observer resumes motion.
+  if(!painted||(!reduce&&(!compact||veil.classList.contains('gone'))))wakeHome();
 }
 function resumeHome(){
   if(!homeActive||!stageVisible||document.hidden){
@@ -3229,10 +3291,12 @@ if(homeActive&&!mobileHome.matches)idleTask(()=>{
 });
 mobileHome.addEventListener('change',()=>{
   placeLayer();W=H=0;mixing=-1;imgTimer=0;
+  mobileReady=false;inkAmount=0;
+  mobileScene.classList.remove('ink');cover.style.opacity='';
   cover.replaceChildren();showImage(imgIdx);resumeHome();
 });
 const homeSize=new ResizeObserver(resize);
-homeSize.observe(stage);homeSize.observe(sideS);
+homeSize.observe(stage);homeSize.observe(mobileScene);
 new MutationObserver(wakeHome).observe(veil,{attributes:true,attributeFilter:['class']});
 veil.addEventListener('transitionend',wakeHome);
 document.addEventListener('visibilitychange',resumeHome);
