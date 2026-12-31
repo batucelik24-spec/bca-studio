@@ -1,5 +1,5 @@
 import {makeTerrain} from './globe-terrain.js?v=3';
-import {makeSky} from './globe-orbits.js?v=3';
+import {makeSky} from './globe-orbits.js?v=4';
 
 // The markers represent cities (or the state for Torii), not building sites.
 const places = [

@@ -18,8 +18,8 @@ export function makeSky(canvas,sites){
       size:.62+.72*light+1.16*light**11,power:.17+.71*light**3
     };
   });
-  const routes=[];
-  let w,h,radius,scale,count,next=.45,previous='';
+  const routes=[],lapSeconds=12;
+  let w,h,radius,scale,count,next=0,previous='',orbit,outgoing;
   function resize(size){
     w=canvas.clientWidth;h=canvas.clientHeight;
     if(!w||!h)return;
@@ -60,8 +60,7 @@ export function makeSky(canvas,sites){
   function launch(time){
     let best=0,choice=null;
     for(let i=0;i<sites.length;i++)for(let j=i+1;j<sites.length;j++){
-      const a=sites[i],b=sites[j],depth=Math.min(a.z,b.z);
-      if(depth<.085)continue;
+      const a=sites[i],b=sites[j];
       const cosine=dot(a,b);
       if(cosine>.981||cosine<-.99)continue;
       const id=i+'-'+j;
@@ -71,7 +70,7 @@ export function makeSky(canvas,sites){
       const parallel=routes.filter(r=>(near(a,r.start)&&near(b,r.end))||(near(b,r.start)&&near(a,r.end)));
       if(parallel.length>=2)continue;
       const angle=Math.acos(cosine);
-      const score=(id===previous ? .06 : 1)*(parallel.length ? .09 : 1)*(.3+depth)*Math.sqrt(angle)*(.15+random());
+      const score=(id===previous ? .06 : 1)*(parallel.length ? .09 : 1)*Math.sqrt(angle)*(.15+random());
       if(score<=best)continue;
       best=score;
       choice={a,b,id,angle,other:parallel[0]};
@@ -80,38 +79,66 @@ export function makeSky(canvas,sites){
     const {a,b,id,angle,other}=choice;
     const reverse=other?near(a,other.start):random()<.5;
     const low=other?!other.low:random()<.33;
-    routes.push({start:reverse?b:a,end:reverse?a:b,id,angle,low,born:time,duration:2.5+angle*.55});
+    const route={start:reverse?b:a,end:reverse?a:b,id,angle,low,born:time,duration:2.5+angle*.55};
+    routes.push(route);
+    if(!orbit||(time-orbit.born>=lapSeconds&&id!==orbit.id)){
+      outgoing=orbit;orbit=route;
+    }
     previous=id;
     next=time+.92+random()*.58;
+  }
+  // Parametrize the great circle by angular distance from the first project.
+  // Both endpoints stay attached to their locations as the globe is dragged.
+  function trace(route,tail,head,height,opacity,loop=false){
+    if(opacity<.002||head<=tail)return;
+    const {start:a,end:b,angle}=route,sine=Math.sin(angle);
+    const steps=Math.ceil(64*(head-tail));
+    let connected=false,visible=false,x,y,x0,y0;
+    ctx.beginPath();
+    for(let i=0;i<=steps;i++){
+      const arc=tail+(head-tail)*i/steps;
+      const phase=(arc+tau)%tau;
+      const u=phase<angle?phase/angle:(phase-angle)/(tau-angle);
+      const r=(1.007+height*Math.sin(Math.PI*u))/sine;
+      const f=Math.sin(angle-arc)*r,g=Math.sin(arc)*r;
+      const px=f*a.x+g*b.x,py=-f*a.y-g*b.y,z=f*a.z+g*b.z;
+      // The far side stays in motion. Only the solid disk occludes it.
+      if(z<0&&px*px+py*py<1.004){connected=false;continue}
+      x=px*radius;y=py*radius;
+      if(!visible){x0=x;y0=y}
+      if(connected)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+      visible=true;connected=true;
+    }
+    if(!visible)return;
+    let ink='#ffdec4';
+    if(loop){
+      const gradient=ctx.createLinearGradient(x0,y0,x,y);
+      gradient.addColorStop(0,'rgba(255,197,150,0)');
+      gradient.addColorStop(1,ink);
+      ink=gradient;
+    }
+    ctx.lineCap='round';
+    ctx.lineWidth=scale*2.6;ctx.strokeStyle=loop?ink:'#ffac71';ctx.globalAlpha=opacity*.14;ctx.stroke();
+    ctx.lineWidth=Math.max(.83,scale*1.04);ctx.strokeStyle=ink;ctx.globalAlpha=opacity*.89;ctx.stroke();
+    if(!connected)return;
+    ctx.globalAlpha=opacity;
+    ctx.fillStyle='#fff5e8';
+    ctx.beginPath();ctx.arc(x,y,1.35*scale,0,tau);ctx.fill();
   }
   function link(route,time,above){
     const {start:a,end:b,angle,born,duration,low}=route;
     const t=(time-born)/duration;
-    const visibility=smooth((Math.min(a.z,b.z)-.015)*7);
-    // Spherical interpolation follows the shorter great circle. Raise the
-    // middle of the path while keeping both ends on their original sites.
-    const sine=Math.sin(angle);
     const midY=(a.y+b.y)/(2*Math.cos(angle/2));
     const clearance=Math.max(0,(above-.03)/Math.max(.1,midY)-1);
     const height=Math.min(.21,.04+.13*angle,clearance)*(low ? .54 : 1);
     const head=1-(1-saturate(t/.60))**1.48,tail=smooth((t-.66)/.34);
-    const opacity=visibility*smooth(t/.12)*smooth((1-t)/.37);
-    const steps=Math.ceil(104*(head-tail))+1;
-    let x,y;
-    ctx.beginPath();
-    for(let i=0;i<=steps;i++){
-      const u=tail+(head-tail)*i/steps;
-      const r=radius*(1.007+height*Math.sin(Math.PI*u))/sine;
-      const f=Math.sin(angle*(1-u))*r,g=Math.sin(angle*u)*r;
-      x=f*a.x+g*b.x;y=-f*a.y-g*b.y;
-      if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
-    }
-    ctx.lineCap='round';
-    ctx.lineWidth=scale*2.6;ctx.strokeStyle='#ffac71';ctx.globalAlpha=opacity*.14;ctx.stroke();
-    ctx.lineWidth=Math.max(.83,scale*1.04);ctx.strokeStyle='#ffdec4';ctx.globalAlpha=opacity*.89;ctx.stroke();
-    ctx.globalAlpha=opacity;
-    ctx.fillStyle='#fff5e8';
-    ctx.beginPath();ctx.arc(x,y,1.35*scale,0,tau);ctx.fill();
+    trace(route,tail*angle,head*angle,height,smooth(t/.12)*smooth((1-t)/.37));
+  }
+  // Keep two short trails half a turn apart along a full project orbit.
+  // Crossfade onto a different project pair after each revolution.
+  function circulate(route,time,opacity){
+    const head=route.angle+1+(time-route.born)*tau/lapSeconds;
+    for(const tip of [head,head+Math.PI])trace(route,tip-1.16,tip,.092,opacity*.92,true);
   }
   function render(lat,lon,time,above,still){
     if(!radius)return;
@@ -120,9 +147,15 @@ export function makeSky(canvas,sites){
     if(!still){
       for(let i=routes.length-1;i>=0;i--){
         const r=routes[i];
-        if(time-r.born>=r.duration||Math.min(r.start.z,r.end.z)<=.015)routes.splice(i,1);
+        if(time-r.born>=r.duration)routes.splice(i,1);
       }
       if(routes.length<3&&time>=next)launch(time);
+      if(orbit){
+        const mix=outgoing?smooth((time-orbit.born)/1.35):1;
+        if(mix===1)outgoing=null;
+        if(outgoing)circulate(outgoing,time,1-mix);
+        circulate(orbit,time,mix);
+      }
       for(const route of routes)link(route,time,above);
     }
     ctx.globalAlpha=1;

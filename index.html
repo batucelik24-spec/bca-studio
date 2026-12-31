@@ -2001,7 +2001,7 @@ async function showGlobe(){
       style.id='globe-style'; style.rel='stylesheet'; style.href='project-globe.css?v=7';
       document.head.append(style);
     }
-    const {createGlobe}=await import('./project-globe.js?v=6');
+    const {createGlobe}=await import('./project-globe.js?v=7');
     globe ??= createGlobe($('globe-stage'), {projects:PROJECTS, portfolioMedia, fp});
   }
   if(globeVisible&&!$('v-globe').hidden)globe.start();
