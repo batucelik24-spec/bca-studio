@@ -12,7 +12,7 @@ const places = [
   ['Taşkent','Tashkent','Özbekistan','Uzbekistan',41.31,69.28,['OPR','TAS']]
 ];
 const rad=Math.PI/180, clamp=(x,min,max)=>Math.max(min,Math.min(x,max));
-export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
+export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry,wordFlight}){
   const en=document.documentElement.lang==='en';
   const cities=places.map(([tr,eng,ct,ce,lat,lon,ids])=>({
     label:en?eng+', '+ce:tr+', '+ct, lat:lat*rad, lon:lon*rad, site:{x:0,y:0,z:0,heat:0},
@@ -30,7 +30,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
     <svg class="atlas-leader" aria-hidden="true"><path pathLength="1"/></svg>
     <div class="atlas-pins"></div>
     <section class="atlas-pop" aria-live="polite" hidden></section>`);
-  const orb=$('.atlas-orb'),canvas=$('canvas'),echo=$('.atlas-echo'),pop=$('.atlas-pop');
+  const orb=$('.atlas-orb'),canvas=$('.atlas-orb canvas'),echo=$('.atlas-echo'),pop=$('.atlas-pop');
   const leader=$('.atlas-leader path');
   let activeLink=null;
   const reflection=echo.getContext('2d');
@@ -51,7 +51,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
   let width,height,cx,cy,size,terrain,running=false,frame=0,last=0,hold=0;
   let selected=null,region=[],press=null,speed=0,leaveTimer,pointer=null,dirty=true;
   texture.fetchPriority='high';
-  texture.decode().then(()=>makeTerrain(canvas,texture,sites)).then(model=>{
+  Promise.all([texture.decode(),wordFlight]).then(()=>makeTerrain(canvas,texture,sites)).then(model=>{
     terrain=model;
     if(running)measure();
   }).catch(error=>{
@@ -433,6 +433,7 @@ export function createGlobe(stage,{projects,portfolioMedia,fp,texture,entry}){
   motion.addEventListener('change',()=>{fadeScene();dirty=true;wake()});
   return {
     dismiss:close,
+    pose:()=>({lat,lon}),
     start(){running=true;last=0;hold=performance.now()+800;measure();stage.style.visibility=''},
     stop(){running=false;arrival=0;stage.style.visibility='hidden';press=null;speed=0;cancelAnimationFrame(frame);frame=0;close()}
   };

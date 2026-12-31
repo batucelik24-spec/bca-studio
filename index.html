@@ -2,7 +2,7 @@
 <title>BCA Studio — Batuhan Çelik Architecture &amp; Studio</title>
 <script>
 // Start the independent globe downloads together, before the rest of the portfolio.
-const globeModule='./project-globe.js?v=9';
+const globeModule='./project-globe.js?v=10';
 let relief;
 function warmGlobe(){
   if(relief)return;
@@ -858,6 +858,24 @@ html{overflow-wrap:break-word}
         points[i+5]=edge ? .96 : terrain ? .32+.63*rand()**2:.065+.74*rand()**8;
       }
     }
+    // Pair each letter grain with a point on the visible hemisphere. Nearby
+    // columns of the word fan into neighbouring longitudes instead of blinking out.
+    function bindWord(dots,lat,lon){
+      if(!points)seedField();
+      const c=Math.cos(lon),s=Math.sin(lon),ct=Math.cos(lat),st=Math.sin(lat);
+      const front=[];
+      for(let i=0;i<points.length;i+=6){
+        const x=points[i]*c-points[i+2]*s,depth=points[i+2]*c+points[i]*s;
+        if(ct*depth+st*points[i+1]<0)continue;
+        front.push({i,rank:x+.34*(points[i+4]-.5)});
+      }
+      front.sort((a,b)=>a.rank-b.rank);
+      const ordered=dots.slice().sort((a,b)=>a.tx-b.tx);
+      ordered.forEach((p,j)=>{
+        const i=front[Math.floor(j*front.length/dots.length)].i;
+        p.wx=points[i];p.wy=points[i+1];p.wz=points[i+2];p.light=points[i+5];
+      });
+    }
     function stop(){
       cancelAnimationFrame(raf);
       started=fadeAt=null;
@@ -896,7 +914,8 @@ html{overflow-wrap:break-word}
       }
       raf=requestAnimationFrame(draw);
     }
-    function start(){
+    let fromWord=false;
+    function start(word=false){
       warmGlobe();
       if(motion.matches||started!==null&&fadeAt===null)return;
       stop();
@@ -906,22 +925,24 @@ html{overflow-wrap:break-word}
       stage.style.visibility='';
       stage.classList.add('entering');
       canvas.hidden=false;
-      started=performance.now();
-      draw(started);
+      fromWord=word;
+      const now=performance.now();
+      started=word?now-1950:now;
+      draw(now);
     }
     // Continue the inward motion with the actual terrain grains on their first frame.
     function handoff(){
       if(started===null||fadeAt!==null)return 0;
       fadeAt=performance.now();
       stage.classList.remove('entering');
-      return .22+.48*Math.max(0,1-(fadeAt-started)/1900)**2;
+      return fromWord?0:.22+.48*Math.max(0,1-(fadeAt-started)/1900)**2;
     }
     if(['architecture','globe'].includes(document.documentElement.dataset.view)){
       document.getElementById('v-architecture').hidden=false;
       stage.parentElement.hidden=false;
       start();
     }
-    return {start,stop,handoff};
+    return {start,stop,handoff,bindWord};
   })();
   </script>
   <div class="wrap" id="arch-catalog">
@@ -2140,12 +2161,12 @@ $('px-down').addEventListener('click', e=>{ e.preventDefault(); e.stopPropagatio
 let homeActive = true, studioActive = false;
 const viewOf = h => (h === 'architecture' || h === 'studio' || h === 'globe') ? h : (/^[ps]-/.test(h) ? 'project' : 'home');
 let projCtx = 'p';
-let globe,globeVisible=false;
+let globe,globeVisible=false,navBusy=false,wordFlight;
 async function showGlobe(){
   if(!globe){
     warmGlobe();
     const {createGlobe}=await import(globeModule);
-    globe ??= createGlobe($('globe-stage'), {projects:PROJECTS,portfolioMedia,fp,texture:relief,entry:globeEntry});
+    globe ??= createGlobe($('globe-stage'), {projects:PROJECTS,portfolioMedia,fp,texture:relief,entry:globeEntry,wordFlight});
   }
   if(globeVisible&&!$('v-globe').hidden)globe.start();
 }
@@ -2176,7 +2197,7 @@ function route(){
   $('v-globe').hidden=$('v-architecture').hidden;
   DOC.dataset.view = view;
   if($('v-globe').hidden||inline)globeEntry.stop();
-  else if(previous!==view)globeEntry.start();
+  else if(previous!==view)globeEntry.start(navBusy&&view==='architecture');
   homeActive = view === 'home'; studioActive = view === 'studio';
   if(inline){openArchProject(i,{animate:previous==='architecture'});return;}
   if(view==='architecture'){
@@ -2231,7 +2252,6 @@ fx.setAttribute('aria-hidden','true');
 Object.assign(fx.style, {position:'fixed', inset:'0', width:'100%', height:'100%', zIndex:'100', pointerEvents:'none', display:'none'});
 document.body.appendChild(fx);
 const fctx = fx.getContext('2d');
-let navBusy = false;
 
 function imagePalette(){
   try{
@@ -2255,10 +2275,10 @@ function logoPoints(W, H){
   for(let y=0;y<H;y+=step) for(let xx=0;xx<W;xx+=step){ if(d[(y*W+xx)*4+3] > 128) pts.push({tx:xx, ty:y, sx:Math.random()*W, sy:Math.random()*H, r:Math.random()}); }
   return pts;
 }
-function textPoints(label, W, H, color){
+function textPoints(label,W,H,forGlobe=false){
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'), maxW = W*0.84;
-  let size = Math.min(W*0.11, 120), lines;
+  let size = Math.min(W*(forGlobe&&W<=760 ? .155 : .11),120),lines;
   x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle';
   /* long names wrap onto more lines instead of running off the screen; the size only drops if a single word is still too wide */
   for(;;){
@@ -2275,7 +2295,7 @@ function textPoints(label, W, H, color){
   }
   const lh = size*1.08, y0 = H/2 - (lines.length - 1)*lh/2;
   lines.forEach((l, i)=>x.fillText(l, W/2, y0 + i*lh));
-  const d = x.getImageData(0,0,W,H).data, pts = [], step = Math.max(3, Math.round(size/26));
+  const d = x.getImageData(0,0,W,H).data, pts = [], step = forGlobe?Math.max(1,Math.round(size/52)):Math.max(3,Math.round(size/26));
   for(let y=0;y<H;y+=step) for(let xx=0;xx<W;xx+=step){ if(d[(y*W+xx)*4+3] > 128) pts.push({tx:xx, ty:y, sx:Math.random()*W, sy:Math.random()*H, r:Math.random()}); }
   return pts;
 }
@@ -2285,13 +2305,23 @@ const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 function rgbOf(str){ const m = str.match(/\d+/g); return m ? m.slice(0,3).map(Number) : [128,128,128]; }
 function navigate(h, ox, oy){
   if(navBusy) return;
-  if(reduce || touchDevice){ location.hash = h; return; }
+  const toEarth=h==='architecture';
+  if(reduce || (touchDevice&&!toEarth)){ location.hash = h; return; }
+  let settleWord;
+  if(toEarth){
+    warmGlobe();
+    // Download in parallel, but keep WebGL context creation out of the
+    // letter animation. The lightweight sphere already follows these points.
+    if(!globe)wordFlight=new Promise(resolve=>{settleWord=resolve});
+  }
   navBusy = true;
   const view = viewOf(h), lightProj = view === 'project' && h[0] === 's';
   const [bg, fg] = lightProj ? ['#F5F5F7','#1D1D1F'] : DEST[view], darkDest = bg === '#000000';
   const rawLabel = view === 'project' ? ((PROJECTS[P(h.slice(2))] || {}).name || 'Mimarlık') : DEST[view][2];
   const label = window.BCA_I18N ? BCA_I18N.t(rawLabel) : rawLabel;   /* the word drawn in points follows the page language */
   const W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio||1, 2);
+  fx.style.pointerEvents=toEarth?'auto':'none';
+  fx.style.touchAction=toEarth?'none':'auto';
   fx.width = W*dpr; fx.height = H*dpr; fctx.setTransform(dpr,0,0,dpr,0,0); fx.style.display = 'block';
   if(ox == null){ ox = W/2; oy = H/2; }
 
@@ -2306,16 +2336,16 @@ function navigate(h, ox, oy){
   });
 
   let targets = view === 'home' ? logoPoints(W, H) : [];
-  if(!targets.length) targets = textPoints(view === 'home' ? 'BCA' : label, W, H);
+  if(!targets.length) targets = textPoints(view === 'home' ? 'BCA' : label, W, H,toEarth);
   const n = Math.round(Math.min(isPhone ? 4500 : 9000, W*H/120));
   const PTS = [];
   for(let i=0;i<n;i++){
     const tg = targets.length ? targets[i % targets.length] : {tx:W/2, ty:H/2};
-    const amb = Math.random() < 0.32, a = Math.random()*Math.PI*2, rad = amb ? 30 + Math.pow(Math.random(),0.7)*Math.min(W,H)*0.32 : 0;
+    const amb = Math.random() < (toEarth ? .21 : .32), a = Math.random()*Math.PI*2, rad = amb ? 30 + Math.pow(Math.random(),0.7)*Math.min(W,H)*0.32 : 0;
     const c = Math.random() < (amb ? 0.85 : 0.45) ? pal[Math.floor(Math.random()*pal.length)] : fgc;
     PTS.push({
       sx: Math.random()*W, sy: Math.random()*H,                 /* scatter point the flow carries it to */
-      tx: tg.tx + Math.cos(a)*rad + (amb?0:(Math.random()-0.5)*2), ty: tg.ty + Math.sin(a)*rad*0.6,
+      tx: tg.tx + Math.cos(a)*rad + (amb?0:(Math.random()-0.5)*(toEarth?1:2)), ty: tg.ty + Math.sin(a)*rad*0.6,
       gx: tg.tx, gy: tg.ty, ba: Math.random()*Math.PI*2, bR: Math.hypot(W,H)*0.6 + Math.random()*260,  /* start outside the screen */
       r: Math.random(), amb, col: `rgb(${c[0]|0},${c[1]|0},${c[2]|0})`,
       sz: amb ? 0.8 + Math.random()*1.2 : 1.2 + Math.random()*1.4, ex: Math.cos(a), ey: Math.sin(a)
@@ -2327,18 +2357,41 @@ function navigate(h, ox, oy){
     const ang = Math.sin(x*0.004 + t*0.0007)*2.2 + Math.cos(y*0.005 - t*0.0006)*2.2;
     return [Math.cos(ang)*amp, Math.sin(ang)*amp];
   };
-  const SWAP = 1000, OUT0 = 1750, END = 3000;
-  let swapped = false, landing = null; const t0 = performance.now();
-  function draw(now){ try{ drawInner(now); }catch(err){ fx.style.display = 'none'; navBusy = false; if(!swapped){ location.hash = h; } } }
+  // Switch under the fully composed word. A slow GPU setup cannot skip the
+  // legible hold or the journey from the letters to the coastlines.
+  const SWAP=1000, OUT0=1750, END=toEarth?3240:3000;
+  const sourceHash=location.hash;
+  let swapped=false,landing=null,previous=performance.now(),t=0;
+  function finishNav(){
+    settleWord?.();wordFlight=undefined;
+    fx.style.display='none';fx.style.pointerEvents='none';navBusy=false;
+  }
+  function draw(now){ try{ drawInner(now); }catch(err){ finishNav();if(!swapped)location.hash=h; } }
   function drawInner(now){
-    const t = now - t0;
+    t+=Math.max(0,Math.min(toEarth?65:Infinity,now-previous));previous=now;
+    if(settleWord&&t>=OUT0+980){settleWord();settleWord=null}
+    if(toEarth&&location.hash!==(swapped?'#architecture':sourceHash)){
+      finishNav();return;
+    }
     if(!swapped && t >= SWAP){
       swapped = true;
       if(view === 'home') $('welcome').classList.remove('gone');
       if(location.hash.slice(1) === h) route(); else location.hash = h;
     }
-    /* once the new page is laid out, find where its heading sits and map the word onto it */
-    if(!landing && t >= OUT0 - 60){
+    // The word itself becomes the rotating Earth. Read the live orientation
+    // so a return from Studio also matches a globe the visitor has turned.
+    let earth=null;
+    if(toEarth && swapped && t>=OUT0-60){
+      const box=($('globe-stage').querySelector('.atlas-orb')||$('globe-entry')).getBoundingClientRect();
+      const {lat,lon}=globe?.pose()||{lat:11*Math.PI/180,lon:-Math.PI/4};
+      if(!landing){
+        globeEntry.bindWord(PTS,lat,lon);
+        landing={ok:true};
+      }
+      earth={cx:box.left+box.width/2,cy:box.top+box.height/2,r:box.height/2.11,
+        c:Math.cos(lon),s:Math.sin(lon),ct:Math.cos(lat),st:Math.sin(lat)};
+    }
+    if(!toEarth && !landing && t >= OUT0 - 60){
       landing = {ok:false};
       const el = document.querySelector(DEST_EL[view]);
       if(el && targets.length){
@@ -2350,19 +2403,27 @@ function navigate(h, ox, oy){
     }
     fctx.clearRect(0,0,W,H);
     /* the destination colour floods in behind the particles, then drains away */
-    const cover = t < OUT0 ? ease(clamp01((t - 150) / 800)) : 1 - ease(clamp01((t - OUT0 - 200) / 750));
+    const reveal=toEarth?ease(clamp01((t-OUT0-920)/530)):ease(clamp01((t-OUT0-200)/750));
+    const cover = t < OUT0 ? ease(clamp01((t - 150) / 800)) : 1-reveal;
     fctx.globalAlpha = cover; fctx.fillStyle = bg; fctx.fillRect(0,0,W,H);
     let last = '';
     for(const p of PTS){
-      let x, y, al, sz = p.sz;
+      let x, y, al, sz = toEarth&&isPhone?p.sz*.78:p.sz;
       /* inward from outside the screen, swirling, into the page name */
       const k2 = ease(clamp01((t - p.r*420) / 1150));
       const ang0 = p.ba + (1 - k2)*1.1;                                  /* a slight spiral on the way in */
       const sx = W/2 + Math.cos(ang0)*p.bR, sy = H/2 + Math.sin(ang0)*p.bR;
       x = sx + (p.tx - sx)*k2; y = sy + (p.ty - sy)*k2;
-      /* then fly to where the word sits on the new page and dissolve into it */
       const k3 = ease(clamp01((t - OUT0 - p.r*240) / 900));
-      if(k3 > 0){
+      let light=0;
+      if(earth && k3>0){
+        const u=p.wx*earth.c-p.wz*earth.s,v=earth.ct*p.wy-earth.st*(p.wz*earth.c+p.wx*earth.s);
+        const bend=Math.sin(Math.PI*k3)*earth.r*.18;
+        x+=(earth.cx+earth.r*u-x)*k3+bend*v;
+        y+=(earth.cy-earth.r*v-y)*k3+bend*(p.r-.5-u);
+        sz+=(.9+.95*p.light-sz)*k3;
+        light=Math.min(1,p.light*(.87+.16*u+.13*v));
+      }else if(k3 > 0){
         let dx, dy;
         if(landing && landing.ok){ const L = landing; dx = L.r.left + (p.gx - L.sx)/L.sw*L.r.width; dy = L.r.top + (p.gy - L.sy)/L.sh*L.r.height; }
         else { dx = W/2; dy = H/2; }
@@ -2372,7 +2433,8 @@ function navigate(h, ox, oy){
       const sw = Math.sin(k2*Math.PI)*1.1 + (p.amb ? 0.25 : 0)*(1 - k3);
       const f = flow(x, y, t + p.r*900, 34*sw);
       x += f[0]; y += f[1];
-      al = Math.min(1, k2*2.2) * (1 - clamp01((k3 - 0.55)/0.45)) * (p.amb ? 0.55 : 0.95);
+      const ink=Math.min(1,k2*2.2)*(p.amb ? .55 : .95);
+      al=earth?((1-k3)*ink+k3*light)*(1-reveal):ink*(1-clamp01((k3-.55)/.45));
       if(al <= 0.01) continue;
       if(p.col !== last){ fctx.fillStyle = p.col; last = p.col; }
       fctx.globalAlpha = al;
@@ -2380,7 +2442,7 @@ function navigate(h, ox, oy){
     }
     fctx.globalAlpha = 1;
     if(t < END) requestAnimationFrame(draw);
-    else { fx.style.display = 'none'; navBusy = false; }
+    else finishNav();
   }
   requestAnimationFrame(draw);
 }
@@ -2401,6 +2463,7 @@ document.addEventListener('click', e=>{
     $('arch-catalog').scrollIntoView({behavior:reduce?'instant':'smooth'});return;
   }
   if(h === location.hash.slice(1)) return;
+  if(dv==='architecture'&&(cur==='home'||cur==='studio')){navigate(h);return;}
   if(dv==='architecture'||dv==='globe'||cur==='globe'){ location.hash=h; return; }
   if(cur==='architecture'&&h.startsWith('p-')){location.hash=h;return;}
   navigate(h, e.clientX || null, e.clientY || null);
