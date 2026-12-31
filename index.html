@@ -13,11 +13,14 @@ function warmGlobe(){
   }
   relief=new Image();
   relief.decoding='async';
-  relief.fetchPriority=['#architecture','#globe'].includes(location.hash)?'high':'low';
+  relief.fetchPriority='high';
   relief.src='globe-relief.png';
 }
 if(['#globe','#architecture'].includes(location.hash)){
   document.documentElement.dataset.view=location.hash.slice(1);
+  warmGlobe();
+}else if(['','#home','#studio'].includes(location.hash)&&!navigator.connection?.saveData){
+  // Request the terrain before gallery downloads can occupy all connections.
   warmGlobe();
 }
 </script>
@@ -2213,10 +2216,6 @@ for(const link of document.querySelectorAll('a[href="#architecture"]')){
   link.addEventListener('pointerenter',warmGlobe,{once:true});
   link.addEventListener('focus',warmGlobe,{once:true});
 }
-if(homeActive&&!navigator.connection?.saveData){
-  if(window.requestIdleCallback)requestIdleCallback(warmGlobe,{timeout:2400});
-  else setTimeout(warmGlobe,1200);
-}
 
 /* editor preview: lays a draft over the built-in content and redraws the visible page in place */
 SITE.refresh = function(content){
@@ -2304,7 +2303,7 @@ function navigate(h, ox, oy){
   globeEntry.word?.cancel();
   const toEarth=h==='architecture';
   if(reduce || (touchDevice&&!toEarth)){ location.hash = h; return; }
-  if(toEarth){warmGlobe();relief.fetchPriority='high'}
+  if(toEarth)warmGlobe();
   navBusy = true;
   const view = viewOf(h), lightProj = view === 'project' && h[0] === 's';
   const [bg, fg] = lightProj ? ['#F5F5F7','#1D1D1F'] : DEST[view], darkDest = bg === '#000000';
